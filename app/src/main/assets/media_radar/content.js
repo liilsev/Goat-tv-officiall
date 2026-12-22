@@ -110,9 +110,10 @@
         u.searchParams.has('ad_flags');
       let category = null;
       // YouTube sometimes omits the mime query parameter from resource URLs.
-      // Audio-only itags still identify the stream reliably.
+      // Use itag as a fallback for both audio-only and video streams.
       const audioItags = new Set([139, 140, 141, 171, 172, 249, 250, 251, 256, 258, 335, 336]);
-      if (mime.startsWith('video/')) category = 'VIDEO';
+      const videoItags = new Set([18, 22, 37, 38, 43, 92, 93, 94, 95, 96, 133, 134, 135, 136, 137, 160, 242, 243, 244, 247, 248, 271, 298, 299, 313, 394, 395, 396, 397, 398, 399, 400, 401]);
+      if (mime.startsWith('video/') || videoItags.has(itag)) category = 'VIDEO';
       else if (mime.startsWith('audio/') || audioItags.has(itag)) category = 'AUDIO';
       else if (mime.includes('mpegurl') || mime.includes('dash+xml')) category = 'STREAM';
       const label = (!isNaN(itag) && YT_ITAG_LABELS[itag]) ||
@@ -317,7 +318,9 @@
         if (meta && meta.isAd) continue;
         const rawMime = f.mimeType || (meta ? meta.mime : '') || '';
         const mimeBase = rawMime.split(';')[0].trim().toLowerCase();
-        const category = mimeBase.startsWith('audio/') ? 'AUDIO' : 'VIDEO';
+        const itag = meta ? meta.itag : parseInt((new URL(cleanUrl)).searchParams.get('itag') || '', 10);
+        const audioItags = new Set([139, 140, 141, 171, 172, 249, 250, 251, 256, 258, 335, 336]);
+        const category = mimeBase.startsWith('audio/') || audioItags.has(itag) ? 'AUDIO' : 'VIDEO';
         const parsedLen = parseInt(f.contentLength || '', 10);
         const sizeBytes = (!isNaN(parsedLen) && parsedLen > 0) ? parsedLen : (meta && meta.clen > 0 ? meta.clen : -1);
         if (category === 'VIDEO' && sizeBytes > 0 && sizeBytes < MIN_VIDEO_BYTES) continue;
