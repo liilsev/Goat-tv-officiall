@@ -132,10 +132,11 @@ fun BrowserHomeScreen(
                             .background(if (isPrivate) palette.privateContainer else palette.accentContainer),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = searchEngine.shortBadge,
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = accent
+                        Image(
+                            painter = painterResource(id = R.drawable.goat_search_logo),
+                            contentDescription = "Goat Search",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(32.dp)
                         )
                     }
                     Spacer(modifier = Modifier.width(12.dp))
