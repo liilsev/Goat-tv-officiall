@@ -50,6 +50,7 @@ class GeckoBrowserEngine(
     private var mediaRadarPort: WebExtension.Port? = null
     private val extHits = AtomicInteger(0)
     private val mediaScanScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val lastScrollY = ConcurrentHashMap<String, Int>()
 
     private val radarMessageDelegate = object : WebExtension.MessageDelegate {
         override fun onConnect(port: WebExtension.Port) {
@@ -363,6 +364,16 @@ class GeckoBrowserEngine(
     }
 
     private fun attachDelegates(tabId: String, isPrivate: Boolean, session: GeckoSession) {
+        lastScrollY[tabId] = 0
+        session.setScrollDelegate(object : GeckoSession.ScrollDelegate {
+            override fun onScrollChanged(session: GeckoSession, scrollX: Int, scrollY: Int) {
+                val previousY = lastScrollY.put(tabId, scrollY) ?: scrollY
+                val delta = scrollY - previousY
+                if (kotlin.math.abs(delta) >= 6) {
+                    postMain { listener.onPageScroll(tabId, delta) }
+                }
+            }
+        })
         session.progressDelegate = object : GeckoSession.ProgressDelegate {
             override fun onPageStart(session: GeckoSession, url: String) {
                 val redirected = SearchEngineBlocker.redirectIfBlocked(url)
@@ -863,6 +874,7 @@ class GeckoBrowserEngine(
         sessions.values.forEach { if (it.isOpen) it.close() }
         sessions.clear()
         tabUrls.clear()
+        lastScrollY.clear()
         lastBackState.clear()
         lastForwardState.clear()
         installedExtensions.clear()
