@@ -61,6 +61,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -129,6 +130,11 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val bottomBarOffsetDp by viewModel.bottomBarOffsetDp.collectAsStateWithLifecycle()
+    val bottomBarVisible by viewModel.bottomBarVisible.collectAsStateWithLifecycle()
+    val toolbarScrollOffset by animateDpAsState(
+        targetValue = if (bottomBarVisible || state.isAddressBarEditing || activeTab.isHomePage) 0.dp else 120.dp,
+        label = "toolbar_scroll_visibility"
+    )
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
     val history by viewModel.history.collectAsStateWithLifecycle()
     val closedTabs by viewModel.closedTabs.collectAsStateWithLifecycle()
@@ -429,7 +435,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                     onCollapseToBubble = {
                         isToolbarCollapsed = true
                     },
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomBarOffsetDp.dp)
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomBarOffsetDp.dp).offset(y = toolbarScrollOffset)
                 )
             }
         }
