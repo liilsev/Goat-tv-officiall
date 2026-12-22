@@ -131,10 +131,6 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val bottomBarOffsetDp by viewModel.bottomBarOffsetDp.collectAsStateWithLifecycle()
     val bottomBarVisible by viewModel.bottomBarVisible.collectAsStateWithLifecycle()
-    val toolbarScrollOffset by animateDpAsState(
-        targetValue = if (bottomBarVisible || state.isAddressBarEditing || activeTab.isHomePage) 0.dp else 120.dp,
-        label = "toolbar_scroll_visibility"
-    )
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
     val history by viewModel.history.collectAsStateWithLifecycle()
     val closedTabs by viewModel.closedTabs.collectAsStateWithLifecycle()
@@ -143,6 +139,10 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
     val palette = LocalGlassPalette.current
 
     val activeTab = state.activeTab ?: BrowserTab()
+    val toolbarScrollOffset by animateDpAsState(
+        targetValue = if (bottomBarVisible || state.isAddressBarEditing || activeTab.isHomePage) 0.dp else 120.dp,
+        label = "toolbar_scroll_visibility"
+    )
     val isBookmarked = remember(bookmarks, activeTab.url) { bookmarks.any { it.url == activeTab.url } }
 
     var isToolbarCollapsed by remember { mutableStateOf(false) }
