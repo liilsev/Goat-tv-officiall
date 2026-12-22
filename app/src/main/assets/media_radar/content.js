@@ -113,9 +113,13 @@
       // Use itag as a fallback for both audio-only and video streams.
       const audioItags = new Set([139, 140, 141, 171, 172, 249, 250, 251, 256, 258, 335, 336]);
       const videoItags = new Set([18, 22, 37, 38, 43, 92, 93, 94, 95, 96, 133, 134, 135, 136, 137, 160, 242, 243, 244, 247, 248, 271, 298, 299, 313, 394, 395, 396, 397, 398, 399, 400, 401]);
-      if (mime.startsWith('video/') || videoItags.has(itag)) category = 'VIDEO';
+      if (mime.includes('mpegurl') || mime.includes('dash+xml')) category = 'STREAM';
       else if (mime.startsWith('audio/') || audioItags.has(itag)) category = 'AUDIO';
-      else if (mime.includes('mpegurl') || mime.includes('dash+xml')) category = 'STREAM';
+      else if (mime.startsWith('video/') || videoItags.has(itag)) category = 'VIDEO';
+      // googlevideo /videoplayback URLs are media payloads. If YouTube omits
+      // MIME and introduces an unfamiliar itag, keep the playable video instead
+      // of dropping it; known audio itags and audio MIME are handled above.
+      else category = 'VIDEO';
       const label = (!isNaN(itag) && YT_ITAG_LABELS[itag]) ||
         (mime.includes('video/mp4') ? 'MP4' :
          mime.includes('video/webm') ? 'WEBM' :
