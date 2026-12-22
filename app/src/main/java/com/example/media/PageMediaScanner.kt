@@ -5,6 +5,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import io.github.shalva97.initNewPipe
+import org.schabi.newpipe.extractor.ServiceList
+import java.util.concurrent.atomic.AtomicBoolean
 import java.net.URI
 import java.util.concurrent.TimeUnit
 
@@ -17,6 +20,7 @@ import java.util.concurrent.TimeUnit
 object PageMediaScanner {
 
     private const val MAX_BODY_BYTES = 2 * 1024 * 1024 // 2 MB cap
+    private val newPipeInitialized = AtomicBoolean(false)
     private const val MOBILE_UA =
         "Mozilla/5.0 (Linux; Android 15; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0"
 
@@ -178,11 +182,43 @@ object PageMediaScanner {
                     source.buffer.readByteArray(available)
                 }
                 val html = bytes.toString(Charsets.UTF_8)
-                extractFromHtml(html, response.request.url.toString())
+                val finalPageUrl = response.request.url.toString()
+                val htmlItems = extractFromHtml(html, finalPageUrl)
+                if (YouTubeMediaParser.isYouTubeUrl(finalPageUrl)) {
+                    return@withContext MediaJunkFilter.filterClean(extractWithYouTubeExtractor(finalPageUrl, htmlItems)).take(60)
+                }
+                htmlItems
             }
         }.getOrElse { emptyList() }
     }
 
+    /**
+     * Uses NewPipe's maintained player parser to resolve YouTube signatureCipher URLs.
+     * This runs on scanUrl's IO dispatcher; the existing HTML parser remains the fallback.
+     */
+    private fun extractWithYouTubeExtractor(pageUrl: String, fallback: List<DetectedMediaItem>): List<DetectedMediaItem> {
+        return runCatching {
+            if (newPipeInitialized.compareAndSet(false, true)) initNewPipe()
+            val extractor = ServiceList.YouTube.getStreamExtractor(pageUrl)
+            extractor.fetchPage()
+            val title = extractor.name.ifBlank { "YouTube Video" }
+            val duration = extractor.length.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            val results = mutableListOf<DetectedMediaItem>()
+            extractor.audioStreams.forEach { stream ->
+                val mediaUrl = stream.content
+                if (mediaUrl.startsWith("https://") || mediaUrl.startsWith("http://")) {
+                    results += DetectedMediaItem(url = mediaUrl, title = title + " [" + stream.codec + " Audio • " + stream.averageBitrate + " kbps]", category = MediaCategory.AUDIO, formatLabel = stream.codec.ifBlank { "YouTube Audio" }, pageUrl = pageUrl, sourceHost = "youtube.com", durationSec = duration, isTemporaryUrl = true)
+                }
+            }
+            extractor.videoStreams.forEach { stream ->
+                val mediaUrl = stream.content
+                if (mediaUrl.startsWith("https://") || mediaUrl.startsWith("http://")) {
+                    results += DetectedMediaItem(url = mediaUrl, title = title + " [" + stream.resolution + " Video]", category = MediaCategory.VIDEO, formatLabel = "YouTube Video", pageUrl = pageUrl, sourceHost = "youtube.com", resolution = stream.resolution, durationSec = duration, isTemporaryUrl = true)
+                }
+            }
+            if (results.isNotEmpty()) results else fallback
+        }.getOrElse { fallback }
+    }
     /**
      * Pure Kotlin HTML/JSON extractor for unit testing and offline reuse.
      */
