@@ -453,6 +453,7 @@ fun LiquidGlassPill(
             )
             .then(clickMod)
             .padding(contentPadding),
+        contentAlignment = Alignment.Center,
         content = content
     )
 }
