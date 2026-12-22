@@ -42,6 +42,7 @@ data class BrowserPreferencesState(
     val telegramAdminReason: String = "",
     val telegramPairingCode: String = "",
     val useAppVideoPlayer: Boolean = false,
+    val bottomBarOffsetDp: Int = 0,
 )
 
 class BrowserPreferences(private val context: Context) {
@@ -71,6 +72,7 @@ class BrowserPreferences(private val context: Context) {
         val TELEGRAM_ADMIN_REASON = stringPreferencesKey("telegram_admin_reason")
         val TELEGRAM_PAIRING_CODE = stringPreferencesKey("telegram_pairing_code")
         val USE_APP_VIDEO_PLAYER = booleanPreferencesKey("use_app_video_player")
+        val BOTTOM_BAR_OFFSET = intPreferencesKey("bottom_bar_offset_dp")
     }
 
     val stateFlow: Flow<BrowserPreferencesState> = context.goatPrefsStore.data.map { prefs ->
@@ -103,6 +105,7 @@ class BrowserPreferences(private val context: Context) {
             telegramAdminReason = prefs[Keys.TELEGRAM_ADMIN_REASON] ?: "",
             telegramPairingCode = prefs[Keys.TELEGRAM_PAIRING_CODE] ?: "",
             useAppVideoPlayer = prefs[Keys.USE_APP_VIDEO_PLAYER] ?: false,
+            bottomBarOffsetDp = (prefs[Keys.BOTTOM_BAR_OFFSET] ?: 0).coerceIn(0, 48),
         )
     }
 
@@ -118,6 +121,7 @@ class BrowserPreferences(private val context: Context) {
     suspend fun setMediaRadarEnabled(enabled: Boolean) = edit { it[Keys.MEDIA_RADAR] = enabled }
     suspend fun setMediaAutoBadge(enabled: Boolean) = edit { it[Keys.MEDIA_AUTO_BADGE] = enabled }
     suspend fun setUseAppVideoPlayer(enabled: Boolean) = edit { it[Keys.USE_APP_VIDEO_PLAYER] = enabled }
+    suspend fun setBottomBarOffset(value: Int) = edit { it[Keys.BOTTOM_BAR_OFFSET] = value.coerceIn(0, 48) }
     suspend fun setDefaultVideoQuality(value: String) = edit { it[Keys.DEFAULT_VIDEO_QUALITY] = value }
     suspend fun setDefaultAudioFormat(value: String) = edit { it[Keys.DEFAULT_AUDIO_FORMAT] = value }
     suspend fun setDefaultSubtitleFormat(value: String) = edit { it[Keys.DEFAULT_SUB_FORMAT] = value }
