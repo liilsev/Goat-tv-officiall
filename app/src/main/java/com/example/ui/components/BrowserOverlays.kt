@@ -440,6 +440,7 @@ fun SettingsSheet(
     mediaRadarEnabled: Boolean,
     mediaAutoBadge: Boolean,
     useAppVideoPlayer: Boolean = false,
+    bottomBarOffsetDp: Int = 0,
     defaultVideoQuality: String,
     defaultSubtitleFormat: String,
     engineVersionLabel: String,
@@ -467,6 +468,7 @@ fun SettingsSheet(
     onSetMediaRadarEnabled: (Boolean) -> Unit,
     onSetMediaAutoBadge: (Boolean) -> Unit,
     onSetUseAppVideoPlayer: (Boolean) -> Unit = {},
+    onSetBottomBarOffset: (Int) -> Unit = {},
     onSetDefaultVideoQuality: (String) -> Unit,
     onSetDefaultSubtitleFormat: (String) -> Unit,
     onClearBrowsingData: () -> Unit,
@@ -504,6 +506,27 @@ fun SettingsSheet(
                                 )
                             }
                         }
+                    }
+                }
+            }
+
+            // BOTTOM BAR POSITION
+            item {
+                LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("BOTTOM BAR", style = MaterialTheme.typography.labelMedium, color = palette.accentBright)
+                        Text("Move the floating toolbar higher to keep website navigation and controls visible.", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(0, 8, 16, 24, 32, 40, 48).forEach { offset ->
+                                LiquidGlassChip(
+                                    label = if (offset == 0) "0" else "+${offset}",
+                                    selected = bottomBarOffsetDp == offset,
+                                    onClick = { onSetBottomBarOffset(offset) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                        Text("Current lift: ${bottomBarOffsetDp} dp", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                     }
                 }
             }
