@@ -42,6 +42,22 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -69,6 +85,21 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 
 /**
+ * Holds a blurred copy of the backdrop so glass surfaces above it can draw real frosted blur.
+ * [layer] stays null when no backdrop is on screen (e.g. over a web page) or below API 31.
+ */
+@Stable
+class GlassBackdropState {
+    var layer by mutableStateOf<GraphicsLayer?>(null)
+    var origin by mutableStateOf(Offset.Zero)
+}
+
+val LocalGlassBackdrop = compositionLocalOf<GlassBackdropState?> { null }
+
+/** True for surfaces nested in a sheet or card, which only need a faint clear tint. */
+private val LocalInsideGlass = compositionLocalOf { false }
+
+/**
  * Full-bleed atmospheric Liquid Glass backdrop using pre-bundled obsidian/porcelain glass artwork
  * overlaid with subtle animated electric purple or private-mode ambient caustics.
  * Degrades cleanly on pre-API 31 devices without runtime blur overhead.
@@ -79,6 +110,7 @@ fun LiquidGlassBackdrop(
     isPrivate: Boolean = false,
     useWallpaper: Boolean = true,
     blurStrength: Dp = 0.dp,
+    backdropState: GlassBackdropState? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val palette = LocalGlassPalette.current
@@ -95,11 +127,37 @@ fun LiquidGlassBackdrop(
     val orbAccent = if (isPrivate) palette.privateGlow else palette.accentGlow
     val wallpaperRes = if (palette.isDark) R.drawable.img_glass_bg_dark else R.drawable.img_glass_bg_light
 
+    val state = backdropState ?: remember { GlassBackdropState() }
+    val sourceLayer = rememberGraphicsLayer()
+    val blurLayer = rememberGraphicsLayer()
+    val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val glassBlurPx = with(LocalDensity.current) { palette.blurRadius.toPx() }
+
+    DisposableEffect(state, blurLayer) {
+        if (canBlur) state.layer = blurLayer
+        onDispose { if (state.layer === blurLayer) state.layer = null }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(palette.backgroundBase)
     ) {
+      Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { state.origin = it.positionInRoot() }
+            .drawWithContent {
+                if (canBlur) {
+                    sourceLayer.record { this@drawWithContent.drawContent() }
+                    blurLayer.renderEffect = BlurEffect(glassBlurPx, glassBlurPx, TileMode.Clamp)
+                    blurLayer.record { drawLayer(sourceLayer) }
+                    drawLayer(sourceLayer)
+                } else {
+                    drawContent()
+                }
+            }
+      ) {
         if (useWallpaper) {
             val imgModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && blurStrength > 0.dp) {
                 Modifier
@@ -115,8 +173,8 @@ fun LiquidGlassBackdrop(
                 alpha = when {
                     isPrivate && palette.isDark -> 0.42f
                     isPrivate -> 0.35f
-                    palette.isDark -> 0.68f
-                    else -> 0.72f
+                    palette.isDark -> 1f
+                    else -> 1f
                 },
                 modifier = imgModifier
             )
@@ -164,15 +222,18 @@ fun LiquidGlassBackdrop(
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            palette.backgroundBase.copy(alpha = if (palette.isDark) 0.28f else 0.12f),
-                            palette.backgroundBase.copy(alpha = if (palette.isDark) 0.46f else 0.24f),
-                            palette.backgroundBase.copy(alpha = if (palette.isDark) 0.62f else 0.34f),
+                            palette.backgroundBase.copy(alpha = if (palette.isDark) 0.04f else 0f),
+                            palette.backgroundBase.copy(alpha = if (palette.isDark) 0.14f else 0.06f),
+                            palette.backgroundBase.copy(alpha = if (palette.isDark) 0.30f else 0.14f),
                         )
                     )
                 )
         )
+      }
 
-        content()
+        CompositionLocalProvider(LocalGlassBackdrop provides state) {
+            content()
+        }
     }
 }
 
@@ -190,10 +251,21 @@ fun Modifier.liquidGlass(
     borderWidth: Dp = 1.dp,
 ): Modifier {
     val palette = LocalGlassPalette.current
+    val backdrop = LocalGlassBackdrop.current
+    val nested = LocalInsideGlass.current
+    val blurred = backdrop?.layer != null
+    var origin by remember { mutableStateOf(Offset.Zero) }
     val fill = when {
+        // Inside another glass surface: a faint clear sheet is enough.
+        nested -> Color.White.copy(alpha = if (palette.isDark) 0.07f else 0.40f)
+        // Over the backdrop: real blur, so the tint can stay very light.
+        blurred && palette.isDark -> Color.Black.copy(alpha = if (elevated) 0.32f else 0.16f)
+        blurred -> Color.White.copy(alpha = if (elevated) 0.55f else 0.34f)
+        // Over web content (no blur possible): denser so text stays readable.
         elevated -> palette.glassFillElevated
         else -> palette.glassFillPrimary
     }
+    val sheen = Color.White.copy(alpha = if (palette.isDark) 0.08f else 0.22f)
     val topBorder = when {
         isPrivate && accented -> palette.privateAccent.copy(alpha = 0.72f)
         accented -> palette.accentBright.copy(alpha = 0.75f)
@@ -211,23 +283,26 @@ fun Modifier.liquidGlass(
     }
 
     return this
-        .shadow(
-            elevation = shadowElevation,
-            shape = shape,
-            ambientColor = glowSpot,
-            spotColor = glowSpot,
-            clip = false
+        // A shadow shows through clear glass as a grey smudge, so only dense surfaces get one.
+        .then(
+            if (!nested && !blurred) {
+                Modifier.shadow(shadowElevation, shape, clip = false, ambientColor = glowSpot, spotColor = glowSpot)
+            } else {
+                Modifier
+            }
         )
         .clip(shape)
-        .background(
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    fill.copy(alpha = (fill.alpha + 0.08f).coerceAtMost(0.96f)),
-                    fill,
-                )
-            ),
-            shape = shape
-        )
+        .onGloballyPositioned { origin = it.positionInRoot() }
+        .drawBehind {
+            val layer = backdrop?.layer
+            if (layer != null && !nested) {
+                translate(backdrop!!.origin.x - origin.x, backdrop.origin.y - origin.y) {
+                    drawLayer(layer)
+                }
+            }
+            drawRect(fill)
+            drawRect(Brush.verticalGradient(listOf(sheen, Color.Transparent), endY = size.height * 0.55f))
+        }
         .border(
             width = borderWidth,
             brush = Brush.linearGradient(
@@ -304,9 +379,10 @@ fun LiquidGlassCard(
                     cornerRadius = CornerRadius(cornerRadius.toPx(), cornerRadius.toPx())
                 )
             }
-            .padding(contentPadding),
-        content = content
-    )
+            .padding(contentPadding)
+    ) {
+        CompositionLocalProvider(LocalInsideGlass provides true) { content() }
+    }
 }
 
 /**
@@ -616,7 +692,9 @@ fun LiquidGlassSheetContainer(
                         .height(4.dp)
                 ) {}
             }
-            Box(modifier = Modifier.fillMaxWidth(), content = content)
+            Box(modifier = Modifier.fillMaxWidth()) {
+                CompositionLocalProvider(LocalInsideGlass provides true) { content() }
+            }
         }
     }
 }

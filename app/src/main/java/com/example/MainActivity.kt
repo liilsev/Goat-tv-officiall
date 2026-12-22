@@ -1,5 +1,8 @@
 package com.example
 
+import com.example.ui.designsystem.LocalGlassBackdrop
+import com.example.ui.designsystem.GlassBackdropState
+import androidx.compose.runtime.CompositionLocalProvider
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -274,9 +277,16 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
         }
     }
 
+    val glassBackdrop = remember { GlassBackdropState() }
+
+    CompositionLocalProvider(LocalGlassBackdrop provides glassBackdrop) {
     Box(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         if (activeTab.isHomePage || !state.engineReady) {
-            LiquidGlassBackdrop(isPrivate = activeTab.isPrivate, useWallpaper = state.useWallpaperOnHome) {
+            LiquidGlassBackdrop(
+                isPrivate = activeTab.isPrivate,
+                useWallpaper = state.useWallpaperOnHome,
+                backdropState = glassBackdrop
+            ) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                     BrowserHomeScreen(
                         isPrivate = activeTab.isPrivate,
@@ -665,6 +675,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                 }
             }
         }
+    }
     }
 }
 
