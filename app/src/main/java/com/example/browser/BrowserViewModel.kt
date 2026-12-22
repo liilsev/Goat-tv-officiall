@@ -997,8 +997,8 @@ class BrowserViewModel(
 
     override fun onPageScroll(tabId: String, scrollDeltaY: Int) {
         if (_uiState.value.activeTabId != tabId) return
-        // Scrolling toward the top hides the floating bar; scrolling down reveals it.
-        _bottomBarVisible.value = scrollDeltaY > 0
+        // Finger/page scroll up (content moves upward) hides the floating bar; scroll down reveals it.
+        _bottomBarVisible.value = scrollDeltaY < 0
     }
 
     override fun onLocationChange(tabId: String, url: String, canGoBack: Boolean?, canGoForward: Boolean?) {
