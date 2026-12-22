@@ -274,7 +274,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         if (activeTab.isHomePage || !state.engineReady) {
             LiquidGlassBackdrop(isPrivate = activeTab.isPrivate, useWallpaper = state.useWallpaperOnHome) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -342,7 +342,6 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                 onClose = { viewModel.setFindInPageActive(false) },
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .statusBarsPadding()
                     .padding(top = 8.dp)
             )
 
@@ -653,7 +652,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
             visible = state.toastMessage != null,
             enter = fadeIn() + slideInVertically { -it },
             exit = fadeOut() + slideOutVertically { -it },
-            modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 74.dp)
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 74.dp)
         ) {
             state.toastMessage?.let { message ->
                 LiquidGlassPill(
