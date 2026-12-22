@@ -818,7 +818,13 @@ class GeckoBrowserEngine(
     override fun clearFindInPage(tabId: String) { sessions[tabId]?.finder?.clear() }
 
     override fun createRenderView(context: Context): View {
-        return GeckoView(context).apply { coverUntilFirstPaint(android.graphics.Color.TRANSPARENT) }
+        return GeckoView(context).apply {
+            // A SurfaceView cannot be blurred; a TextureView lets the glass UI blur web pages.
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                setViewBackend(GeckoView.BACKEND_TEXTURE_VIEW)
+            }
+            coverUntilFirstPaint(android.graphics.Color.TRANSPARENT)
+        }
     }
 
     override fun attachTabToView(tabId: String, view: View?) {

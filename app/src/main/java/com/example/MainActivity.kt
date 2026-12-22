@@ -1,5 +1,11 @@
 package com.example
 
+import com.example.ui.designsystem.OverBlurredPage
+import com.example.ui.designsystem.glassSource
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
+import androidx.compose.animation.core.animateDpAsState
+import android.os.Build
 import com.example.ui.designsystem.LocalGlassBackdrop
 import com.example.ui.designsystem.GlassBackdropState
 import androidx.compose.runtime.CompositionLocalProvider
@@ -277,56 +283,70 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
         }
     }
 
-    val glassBackdrop = remember { GlassBackdropState() }
+    val pageGlass = remember { GlassBackdropState() }
+    val menuOpen = state.overlay != BrowserOverlay.NONE && state.overlay != BrowserOverlay.TABS
+    val pageBlur by animateDpAsState(if (menuOpen) 24.dp else 0.dp, label = "page_blur")
 
-    CompositionLocalProvider(LocalGlassBackdrop provides glassBackdrop) {
     Box(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        if (activeTab.isHomePage || !state.engineReady) {
-            LiquidGlassBackdrop(
-                isPrivate = activeTab.isPrivate,
-                useWallpaper = state.useWallpaperOnHome,
-                backdropState = glassBackdrop
-            ) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                    BrowserHomeScreen(
-                        isPrivate = activeTab.isPrivate,
-                        searchEngine = state.searchEngine,
-                        onSearchTap = viewModel::startEditingAddress
-                    )
-                }
-            }
-        } else {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(palette.backgroundBase)
-                    .clipToBounds()
-                    .onSizeChanged { browserViewportSize = it }
-            ) {
-                AndroidView(
-                    factory = { ctx -> viewModel.createRenderView(ctx) ?: android.view.View(ctx) },
-                    update = { view -> viewModel.attachActiveTabToView(view) },
-                    modifier = Modifier.fillMaxSize()
+        // The page itself: blurred behind an open menu, and sampled by the bottom bar.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && pageBlur > 0.dp) {
+                        Modifier.blur(pageBlur, BlurredEdgeTreatment.Rectangle)
+                    } else {
+                        Modifier
+                    }
                 )
-                val inlineState = state.inlinePlayer
-                if (state.useAppVideoPlayer &&
-                    inlineState != null &&
-                    state.overlay == BrowserOverlay.NONE &&
-                    state.streamPreview == null
+                .glassSource(pageGlass)
+        ) {
+            if (activeTab.isHomePage || !state.engineReady) {
+                LiquidGlassBackdrop(
+                    isPrivate = activeTab.isPrivate,
+                    useWallpaper = state.useWallpaperOnHome
                 ) {
-                    InlineAppVideoPlayer(
-                        state = inlineState,
-                        containerSize = browserViewportSize,
-                        isPrivate = activeTab.isPrivate,
-                        onExpand = viewModel::expandInlinePlayer,
-                        onDownload = { url, title, cat, fmt, pageUrl ->
-                            viewModel.downloadMedia(url, title, cat, fmt, pageUrl, null)
-                        },
-                        onSendToTelegram = { url, title, fmt, pageUrl ->
-                            viewModel.sendLinkToTelegramBot(url, title, fmt, pageUrl)
-                        },
-                        onRestoreSitePlayer = viewModel::restoreSiteVideoPlayer
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                        BrowserHomeScreen(
+                            isPrivate = activeTab.isPrivate,
+                            searchEngine = state.searchEngine,
+                            onSearchTap = viewModel::startEditingAddress
+                        )
+                    }
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(palette.backgroundBase)
+                        .clipToBounds()
+                        .onSizeChanged { browserViewportSize = it }
+                ) {
+                    AndroidView(
+                        factory = { ctx -> viewModel.createRenderView(ctx) ?: android.view.View(ctx) },
+                        update = { view -> viewModel.attachActiveTabToView(view) },
+                        modifier = Modifier.fillMaxSize()
                     )
+                    val inlineState = state.inlinePlayer
+                    if (state.useAppVideoPlayer &&
+                        inlineState != null &&
+                        state.overlay == BrowserOverlay.NONE &&
+                        state.streamPreview == null
+                    ) {
+                        InlineAppVideoPlayer(
+                            state = inlineState,
+                            containerSize = browserViewportSize,
+                            isPrivate = activeTab.isPrivate,
+                            onExpand = viewModel::expandInlinePlayer,
+                            onDownload = { url, title, cat, fmt, pageUrl ->
+                                viewModel.downloadMedia(url, title, cat, fmt, pageUrl, null)
+                            },
+                            onSendToTelegram = { url, title, fmt, pageUrl ->
+                                viewModel.sendLinkToTelegramBot(url, title, fmt, pageUrl)
+                            },
+                            onRestoreSitePlayer = viewModel::restoreSiteVideoPlayer
+                        )
+                    }
                 }
             }
         }
@@ -342,77 +362,79 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
         }
 
         // Floating Find-in-Page Bar (top) & Bottom Glass Toolbar / Auto-Hide Bubble
-        if (!state.isFullScreen && state.overlay != BrowserOverlay.TABS) {
-            FloatingFindInPageBar(
-                state = state.findInPage,
-                isPrivate = activeTab.isPrivate,
-                onQueryChange = viewModel::updateFindQuery,
-                onFindPrev = { viewModel.findNext(backwards = true) },
-                onFindNext = { viewModel.findNext(backwards = false) },
-                onClose = { viewModel.setFindInPageActive(false) },
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 8.dp)
-            )
+        CompositionLocalProvider(LocalGlassBackdrop provides pageGlass) {
+            if (!state.isFullScreen && state.overlay == BrowserOverlay.NONE) {
+                FloatingFindInPageBar(
+                    state = state.findInPage,
+                    isPrivate = activeTab.isPrivate,
+                    onQueryChange = viewModel::updateFindQuery,
+                    onFindPrev = { viewModel.findNext(backwards = true) },
+                    onFindNext = { viewModel.findNext(backwards = false) },
+                    onClose = { viewModel.setFindInPageActive(false) },
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 8.dp)
+                )
 
-            FloatingGlassBottomToolbar(
-                tab = activeTab,
-                tabCount = state.activeTabCountInMode,
-                mediaCount = state.activePageMedia.size,
-                isEditing = state.isAddressBarEditing,
-                inputValue = state.addressInput,
-                searchEngine = state.searchEngine,
-                trackingProtectionEnabled = state.trackingProtectionEnabled,
-                collapsed = isToolbarCollapsed,
-                onStartEditing = {
-                    isToolbarCollapsed = false
-                    toolbarInteractionNonce += 1
-                    viewModel.startEditingAddress()
-                },
-                onInputChange = viewModel::updateAddressInput,
-                onSubmit = { query ->
-                    toolbarInteractionNonce += 1
-                    viewModel.navigateFromInput(query)
-                },
-                onCancelEditing = {
-                    toolbarInteractionNonce += 1
-                    viewModel.cancelEditingAddress()
-                },
-                onReloadOrStop = {
-                    toolbarInteractionNonce += 1
-                    viewModel.reloadOrStop()
-                },
-                onOpenMediaRadar = {
-                    isToolbarCollapsed = false
-                    toolbarInteractionNonce += 1
-                    viewModel.setOverlay(BrowserOverlay.MEDIA)
-                },
-                onHome = {
-                    isToolbarCollapsed = false
-                    toolbarInteractionNonce += 1
-                    viewModel.goHome()
-                },
-                onOpenTabs = {
-                    isToolbarCollapsed = false
-                    viewModel.setOverlay(BrowserOverlay.TABS)
-                },
-                onOpenMenu = {
-                    isToolbarCollapsed = false
-                    viewModel.setOverlay(BrowserOverlay.MENU)
-                },
-                onExpandBubble = {
-                    isToolbarCollapsed = false
-                    toolbarInteractionNonce += 1
-                },
-                onCollapseToBubble = {
-                    isToolbarCollapsed = true
-                },
-                modifier = Modifier.align(Alignment.BottomCenter)
-            )
+                FloatingGlassBottomToolbar(
+                    tab = activeTab,
+                    tabCount = state.activeTabCountInMode,
+                    mediaCount = state.activePageMedia.size,
+                    isEditing = state.isAddressBarEditing,
+                    inputValue = state.addressInput,
+                    searchEngine = state.searchEngine,
+                    trackingProtectionEnabled = state.trackingProtectionEnabled,
+                    collapsed = isToolbarCollapsed,
+                    onStartEditing = {
+                        isToolbarCollapsed = false
+                        toolbarInteractionNonce += 1
+                        viewModel.startEditingAddress()
+                    },
+                    onInputChange = viewModel::updateAddressInput,
+                    onSubmit = { query ->
+                        toolbarInteractionNonce += 1
+                        viewModel.navigateFromInput(query)
+                    },
+                    onCancelEditing = {
+                        toolbarInteractionNonce += 1
+                        viewModel.cancelEditingAddress()
+                    },
+                    onReloadOrStop = {
+                        toolbarInteractionNonce += 1
+                        viewModel.reloadOrStop()
+                    },
+                    onOpenMediaRadar = {
+                        isToolbarCollapsed = false
+                        toolbarInteractionNonce += 1
+                        viewModel.setOverlay(BrowserOverlay.MEDIA)
+                    },
+                    onHome = {
+                        isToolbarCollapsed = false
+                        toolbarInteractionNonce += 1
+                        viewModel.goHome()
+                    },
+                    onOpenTabs = {
+                        isToolbarCollapsed = false
+                        viewModel.setOverlay(BrowserOverlay.TABS)
+                    },
+                    onOpenMenu = {
+                        isToolbarCollapsed = false
+                        viewModel.setOverlay(BrowserOverlay.MENU)
+                    },
+                    onExpandBubble = {
+                        isToolbarCollapsed = false
+                        toolbarInteractionNonce += 1
+                    },
+                    onCollapseToBubble = {
+                        isToolbarCollapsed = true
+                    },
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
+            }
         }
 
         // Modal Sheet Scrim
-        val showSheetScrim = state.overlay !in setOf(BrowserOverlay.NONE, BrowserOverlay.TABS)
+        val showSheetScrim = menuOpen
         AnimatedVisibility(visible = showSheetScrim, enter = fadeIn(), exit = fadeOut()) {
             Box(
                 modifier = Modifier
@@ -431,184 +453,186 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
             exit = slideOutVertically { it } + fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
         ) {
-            when (state.overlay) {
-                BrowserOverlay.MENU -> BrowserMenuSheet(
-                    activeTab = activeTab,
-                    isBookmarked = isBookmarked,
-                    mediaCount = state.activePageMedia.size,
-                    downloadsCount = downloads.size,
-                    onNewTab = { viewModel.openNewTab(isPrivate = false) },
-                    onNewPrivateTab = { viewModel.openNewTab(isPrivate = true) },
-                    onToggleBookmark = { viewModel.toggleCurrentBookmark(); viewModel.setOverlay(BrowserOverlay.NONE) },
-                    onToggleDesktopMode = { viewModel.toggleDesktopMode(); viewModel.setOverlay(BrowserOverlay.NONE) },
-                    onFindInPage = { viewModel.setFindInPageActive(true) },
-                    onCopyUrl = { copyTextToClipboard(context, activeTab.url); viewModel.showToast("Link copied"); viewModel.setOverlay(BrowserOverlay.NONE) },
-                    onShareUrl = { shareUrl(context, activeTab.title, activeTab.url); viewModel.setOverlay(BrowserOverlay.NONE) },
-                    onOpenMediaRadar = { viewModel.setOverlay(BrowserOverlay.MEDIA) },
-                    onOpenDownloads = { viewModel.setOverlay(BrowserOverlay.DOWNLOADS) },
-                    onOpenBookmarks = { viewModel.setOverlay(BrowserOverlay.BOOKMARKS) },
-                    onOpenHistory = { viewModel.setOverlay(BrowserOverlay.HISTORY) },
-                    onOpenExtensions = { viewModel.setOverlay(BrowserOverlay.EXTENSIONS) },
-                    onOpenSettings = { viewModel.setOverlay(BrowserOverlay.SETTINGS) },
-                    onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) }
-                )
+            OverBlurredPage {
+                when (state.overlay) {
+                    BrowserOverlay.MENU -> BrowserMenuSheet(
+                        activeTab = activeTab,
+                        isBookmarked = isBookmarked,
+                        mediaCount = state.activePageMedia.size,
+                        downloadsCount = downloads.size,
+                        onNewTab = { viewModel.openNewTab(isPrivate = false) },
+                        onNewPrivateTab = { viewModel.openNewTab(isPrivate = true) },
+                        onToggleBookmark = { viewModel.toggleCurrentBookmark(); viewModel.setOverlay(BrowserOverlay.NONE) },
+                        onToggleDesktopMode = { viewModel.toggleDesktopMode(); viewModel.setOverlay(BrowserOverlay.NONE) },
+                        onFindInPage = { viewModel.setFindInPageActive(true) },
+                        onCopyUrl = { copyTextToClipboard(context, activeTab.url); viewModel.showToast("Link copied"); viewModel.setOverlay(BrowserOverlay.NONE) },
+                        onShareUrl = { shareUrl(context, activeTab.title, activeTab.url); viewModel.setOverlay(BrowserOverlay.NONE) },
+                        onOpenMediaRadar = { viewModel.setOverlay(BrowserOverlay.MEDIA) },
+                        onOpenDownloads = { viewModel.setOverlay(BrowserOverlay.DOWNLOADS) },
+                        onOpenBookmarks = { viewModel.setOverlay(BrowserOverlay.BOOKMARKS) },
+                        onOpenHistory = { viewModel.setOverlay(BrowserOverlay.HISTORY) },
+                        onOpenExtensions = { viewModel.setOverlay(BrowserOverlay.EXTENSIONS) },
+                        onOpenSettings = { viewModel.setOverlay(BrowserOverlay.SETTINGS) },
+                        onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) }
+                    )
 
-                BrowserOverlay.MEDIA -> MediaRadarSheet(
-                    pageItems = state.activePageMedia,
-                    allItems = state.detectedMedia,
-                    radarConnected = state.radarConnected,
-                    radarDiagnostic = state.radarDiagnostic,
-                    probingHlsId = state.probingHlsId,
-                    defaultSubtitleFormat = state.defaultSubtitleFormat,
-                    isPrivate = activeTab.isPrivate,
-                    onRescan = viewModel::rescanMedia,
-                    onDownload = { url, title, cat, fmt, pageUrl, conv ->
-                        viewModel.downloadMedia(url, title, cat, fmt, pageUrl, conv)
-                    },
-                    onPreview = { url, title, fmt, pageUrl, cat ->
-                        viewModel.openStreamPreview(url, title, fmt, pageUrl, cat, showDownloadAction = true)
-                    },
-                    onSendToTelegram = { url, title, fmt, pageUrl ->
-                        viewModel.sendLinkToTelegramBot(url, title, fmt, pageUrl)
-                    },
-                    onTestManualUrl = viewModel::previewManualUrl,
-                    onDownloadAllSubtitles = viewModel::downloadAllSubtitles,
-                    onProbeHls = viewModel::probeHlsForItem,
-                    onAddManualUrl = viewModel::addManualDownloadUrl,
-                    onCopyUrl = { url -> copyTextToClipboard(context, url); viewModel.showToast("Media link copied") },
-                    onShareUrl = { title, url -> shareUrl(context, title, url) },
-                    onOpenDownloads = { viewModel.setOverlay(BrowserOverlay.DOWNLOADS) },
-                    onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) }
-                )
+                    BrowserOverlay.MEDIA -> MediaRadarSheet(
+                        pageItems = state.activePageMedia,
+                        allItems = state.detectedMedia,
+                        radarConnected = state.radarConnected,
+                        radarDiagnostic = state.radarDiagnostic,
+                        probingHlsId = state.probingHlsId,
+                        defaultSubtitleFormat = state.defaultSubtitleFormat,
+                        isPrivate = activeTab.isPrivate,
+                        onRescan = viewModel::rescanMedia,
+                        onDownload = { url, title, cat, fmt, pageUrl, conv ->
+                            viewModel.downloadMedia(url, title, cat, fmt, pageUrl, conv)
+                        },
+                        onPreview = { url, title, fmt, pageUrl, cat ->
+                            viewModel.openStreamPreview(url, title, fmt, pageUrl, cat, showDownloadAction = true)
+                        },
+                        onSendToTelegram = { url, title, fmt, pageUrl ->
+                            viewModel.sendLinkToTelegramBot(url, title, fmt, pageUrl)
+                        },
+                        onTestManualUrl = viewModel::previewManualUrl,
+                        onDownloadAllSubtitles = viewModel::downloadAllSubtitles,
+                        onProbeHls = viewModel::probeHlsForItem,
+                        onAddManualUrl = viewModel::addManualDownloadUrl,
+                        onCopyUrl = { url -> copyTextToClipboard(context, url); viewModel.showToast("Media link copied") },
+                        onShareUrl = { title, url -> shareUrl(context, title, url) },
+                        onOpenDownloads = { viewModel.setOverlay(BrowserOverlay.DOWNLOADS) },
+                        onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) }
+                    )
 
-                BrowserOverlay.DOWNLOADS -> DownloadManagerSheet(
-                    downloads = downloads,
-                    isPrivate = activeTab.isPrivate,
-                    onAddManualUrl = viewModel::addManualDownloadUrl,
-                    onTestManualUrl = viewModel::previewManualUrl,
-                    onStreamPreview = viewModel::previewDownload,
-                    onSendToTelegram = { item ->
-                        viewModel.sendLinkToTelegramBot(item.url, item.fileName, item.format, item.pageUrl)
-                    },
-                    onPause = viewModel::pauseDownload,
-                    onResumeOrRetry = viewModel::resumeOrRetryDownload,
-                    onCancel = viewModel::cancelDownload,
-                    onDelete = viewModel::deleteDownload,
-                    onRename = viewModel::renameDownload,
-                    onOpen = viewModel::openDownload,
-                    onShare = viewModel::shareDownload,
-                    onCopyUrl = { url -> copyTextToClipboard(context, url); viewModel.showToast("Source URL copied") },
-                    onExtractAudio = viewModel::extractAudio,
-                    onConvertSubtitle = viewModel::convertSubtitle,
-                    onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) }
-                )
+                    BrowserOverlay.DOWNLOADS -> DownloadManagerSheet(
+                        downloads = downloads,
+                        isPrivate = activeTab.isPrivate,
+                        onAddManualUrl = viewModel::addManualDownloadUrl,
+                        onTestManualUrl = viewModel::previewManualUrl,
+                        onStreamPreview = viewModel::previewDownload,
+                        onSendToTelegram = { item ->
+                            viewModel.sendLinkToTelegramBot(item.url, item.fileName, item.format, item.pageUrl)
+                        },
+                        onPause = viewModel::pauseDownload,
+                        onResumeOrRetry = viewModel::resumeOrRetryDownload,
+                        onCancel = viewModel::cancelDownload,
+                        onDelete = viewModel::deleteDownload,
+                        onRename = viewModel::renameDownload,
+                        onOpen = viewModel::openDownload,
+                        onShare = viewModel::shareDownload,
+                        onCopyUrl = { url -> copyTextToClipboard(context, url); viewModel.showToast("Source URL copied") },
+                        onExtractAudio = viewModel::extractAudio,
+                        onConvertSubtitle = viewModel::convertSubtitle,
+                        onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) }
+                    )
 
-                BrowserOverlay.BOOKMARKS -> BookmarksSheet(
-                    bookmarks = bookmarks,
-                    isPrivate = activeTab.isPrivate,
-                    onOpenUrl = { url -> viewModel.navigateTab(activeTab.id, url) },
-                    onSaveBookmark = viewModel::saveBookmark,
-                    onDelete = viewModel::deleteBookmark,
-                    onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) }
-                )
+                    BrowserOverlay.BOOKMARKS -> BookmarksSheet(
+                        bookmarks = bookmarks,
+                        isPrivate = activeTab.isPrivate,
+                        onOpenUrl = { url -> viewModel.navigateTab(activeTab.id, url) },
+                        onSaveBookmark = viewModel::saveBookmark,
+                        onDelete = viewModel::deleteBookmark,
+                        onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) }
+                    )
 
-                BrowserOverlay.HISTORY -> HistorySheet(
-                    history = history,
-                    closedTabs = closedTabs,
-                    isPrivate = activeTab.isPrivate,
-                    onOpenUrl = { url -> viewModel.navigateTab(activeTab.id, url) },
-                    onRestoreClosedTab = viewModel::restoreClosedTab,
-                    onDelete = viewModel::deleteHistoryEntry,
-                    onClearAll = viewModel::clearHistory,
-                    onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) }
-                )
+                    BrowserOverlay.HISTORY -> HistorySheet(
+                        history = history,
+                        closedTabs = closedTabs,
+                        isPrivate = activeTab.isPrivate,
+                        onOpenUrl = { url -> viewModel.navigateTab(activeTab.id, url) },
+                        onRestoreClosedTab = viewModel::restoreClosedTab,
+                        onDelete = viewModel::deleteHistoryEntry,
+                        onClearAll = viewModel::clearHistory,
+                        onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) }
+                    )
 
-                BrowserOverlay.EXTENSIONS -> ExtensionsSheet(
-                    extensions = state.extensions,
-                    isPrivate = activeTab.isPrivate,
-                    onToggleExtension = viewModel::toggleExtension,
-                    onInstallFromUrl = viewModel::installExtensionFromUrl,
-                    onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) }
-                )
+                    BrowserOverlay.EXTENSIONS -> ExtensionsSheet(
+                        extensions = state.extensions,
+                        isPrivate = activeTab.isPrivate,
+                        onToggleExtension = viewModel::toggleExtension,
+                        onInstallFromUrl = viewModel::installExtensionFromUrl,
+                        onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) }
+                    )
 
-                BrowserOverlay.SETTINGS -> SettingsSheet(
-                    themeMode = themeMode,
-                    searchEngine = state.searchEngine,
-                    trackingProtectionEnabled = state.trackingProtectionEnabled,
-                    blockThirdPartyCookies = state.blockThirdPartyCookies,
-                    javaScriptEnabled = state.javaScriptEnabled,
-                    showClockOnHome = state.showClockOnHome,
-                    showRecentOnHome = state.showRecentOnHome,
-                    useWallpaperOnHome = state.useWallpaperOnHome,
-                    mediaRadarEnabled = state.mediaRadarEnabled,
-                    mediaAutoBadge = state.mediaAutoBadge,
-                    useAppVideoPlayer = state.useAppVideoPlayer,
-                    defaultVideoQuality = state.defaultVideoQuality,
-                    defaultSubtitleFormat = state.defaultSubtitleFormat,
-                    engineVersionLabel = viewModel.engineVersionLabel,
-                    engineReady = state.engineReady,
-                    isPrivate = activeTab.isPrivate,
-                    permissionStatuses = remember(permissionsRevision) { BrowserPermissions.statusList(context) },
-                    telegramState = state.telegram,
-                    onLinkTelegram = {
-                        viewModel.ensureTelegramPairingDeepLink { deepLink ->
-                            openExternalTelegramLink(context, deepLink) { msg ->
-                                viewModel.showToast(msg)
-                            }
-                        }
-                    },
-                    onVerifyTelegram = viewModel::verifyTelegramLink,
-                    onRefreshTelegramAdmin = viewModel::refreshTelegramAdminStatus,
-                    onSendTelegramTest = viewModel::sendTelegramTestPing,
-                    onUnlinkTelegram = viewModel::unlinkTelegram,
-                    onRequestPermissionGroup = { perms ->
-                        if (perms.isNotEmpty()) {
-                            pendingPermissionCallback = null
-                            permissionLauncher.launch(perms.toTypedArray())
-                        }
-                    },
-                    onGrantAllPermissions = {
-                        val missing = BrowserPermissions.missingRuntimePermissions(context)
-                        if (missing.isEmpty()) {
-                            viewModel.showToast("All browser permissions are already enabled")
-                        } else {
-                            pendingPermissionCallback = null
-                            permissionLauncher.launch(missing)
-                        }
-                    },
-                    onOpenAppSettings = { BrowserPermissions.openAppPermissionSettings(context) },
-                    onSendTestNotification = {
-                        if (BrowserNotifications.hasNotificationPermission(context)) {
-                            BrowserNotifications.sendTestPopupNotification(context)
-                            viewModel.showToast("Test pop-up notification sent")
-                        } else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-                            pendingPermissionCallback = { granted ->
-                                if (granted) {
-                                    BrowserNotifications.sendTestPopupNotification(context)
-                                    viewModel.showToast("Test pop-up notification sent")
+                    BrowserOverlay.SETTINGS -> SettingsSheet(
+                        themeMode = themeMode,
+                        searchEngine = state.searchEngine,
+                        trackingProtectionEnabled = state.trackingProtectionEnabled,
+                        blockThirdPartyCookies = state.blockThirdPartyCookies,
+                        javaScriptEnabled = state.javaScriptEnabled,
+                        showClockOnHome = state.showClockOnHome,
+                        showRecentOnHome = state.showRecentOnHome,
+                        useWallpaperOnHome = state.useWallpaperOnHome,
+                        mediaRadarEnabled = state.mediaRadarEnabled,
+                        mediaAutoBadge = state.mediaAutoBadge,
+                        useAppVideoPlayer = state.useAppVideoPlayer,
+                        defaultVideoQuality = state.defaultVideoQuality,
+                        defaultSubtitleFormat = state.defaultSubtitleFormat,
+                        engineVersionLabel = viewModel.engineVersionLabel,
+                        engineReady = state.engineReady,
+                        isPrivate = activeTab.isPrivate,
+                        permissionStatuses = remember(permissionsRevision) { BrowserPermissions.statusList(context) },
+                        telegramState = state.telegram,
+                        onLinkTelegram = {
+                            viewModel.ensureTelegramPairingDeepLink { deepLink ->
+                                openExternalTelegramLink(context, deepLink) { msg ->
+                                    viewModel.showToast(msg)
                                 }
                             }
-                            permissionLauncher.launch(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS))
-                        }
-                    },
-                    onSetThemeMode = viewModel::setThemeMode,
-                    onSetSearchEngine = viewModel::setSearchEngine,
-                    onSetTrackingProtection = viewModel::setTrackingProtection,
-                    onSetBlockThirdPartyCookies = viewModel::setBlockThirdPartyCookies,
-                    onSetJavaScriptEnabled = viewModel::setJavaScriptEnabled,
-                    onSetShowClock = viewModel::setShowClockOnHome,
-                    onSetShowRecent = viewModel::setShowRecentOnHome,
-                    onSetUseWallpaper = viewModel::setUseWallpaperOnHome,
-                    onSetMediaRadarEnabled = viewModel::setMediaRadarEnabled,
-                    onSetMediaAutoBadge = viewModel::setMediaAutoBadge,
-                    onSetUseAppVideoPlayer = viewModel::setUseAppVideoPlayer,
-                    onSetDefaultVideoQuality = viewModel::setDefaultVideoQuality,
-                    onSetDefaultSubtitleFormat = viewModel::setDefaultSubtitleFormat,
-                    onClearBrowsingData = viewModel::clearAllBrowsingData,
-                    onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) }
-                )
+                        },
+                        onVerifyTelegram = viewModel::verifyTelegramLink,
+                        onRefreshTelegramAdmin = viewModel::refreshTelegramAdminStatus,
+                        onSendTelegramTest = viewModel::sendTelegramTestPing,
+                        onUnlinkTelegram = viewModel::unlinkTelegram,
+                        onRequestPermissionGroup = { perms ->
+                            if (perms.isNotEmpty()) {
+                                pendingPermissionCallback = null
+                                permissionLauncher.launch(perms.toTypedArray())
+                            }
+                        },
+                        onGrantAllPermissions = {
+                            val missing = BrowserPermissions.missingRuntimePermissions(context)
+                            if (missing.isEmpty()) {
+                                viewModel.showToast("All browser permissions are already enabled")
+                            } else {
+                                pendingPermissionCallback = null
+                                permissionLauncher.launch(missing)
+                            }
+                        },
+                        onOpenAppSettings = { BrowserPermissions.openAppPermissionSettings(context) },
+                        onSendTestNotification = {
+                            if (BrowserNotifications.hasNotificationPermission(context)) {
+                                BrowserNotifications.sendTestPopupNotification(context)
+                                viewModel.showToast("Test pop-up notification sent")
+                            } else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                                pendingPermissionCallback = { granted ->
+                                    if (granted) {
+                                        BrowserNotifications.sendTestPopupNotification(context)
+                                        viewModel.showToast("Test pop-up notification sent")
+                                    }
+                                }
+                                permissionLauncher.launch(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS))
+                            }
+                        },
+                        onSetThemeMode = viewModel::setThemeMode,
+                        onSetSearchEngine = viewModel::setSearchEngine,
+                        onSetTrackingProtection = viewModel::setTrackingProtection,
+                        onSetBlockThirdPartyCookies = viewModel::setBlockThirdPartyCookies,
+                        onSetJavaScriptEnabled = viewModel::setJavaScriptEnabled,
+                        onSetShowClock = viewModel::setShowClockOnHome,
+                        onSetShowRecent = viewModel::setShowRecentOnHome,
+                        onSetUseWallpaper = viewModel::setUseWallpaperOnHome,
+                        onSetMediaRadarEnabled = viewModel::setMediaRadarEnabled,
+                        onSetMediaAutoBadge = viewModel::setMediaAutoBadge,
+                        onSetUseAppVideoPlayer = viewModel::setUseAppVideoPlayer,
+                        onSetDefaultVideoQuality = viewModel::setDefaultVideoQuality,
+                        onSetDefaultSubtitleFormat = viewModel::setDefaultSubtitleFormat,
+                        onClearBrowsingData = viewModel::clearAllBrowsingData,
+                        onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) }
+                    )
 
-                else -> Unit
+                    else -> Unit
+                }
             }
         }
 
@@ -675,7 +699,6 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                 }
             }
         }
-    }
     }
 }
 

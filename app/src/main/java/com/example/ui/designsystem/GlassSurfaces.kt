@@ -44,6 +44,9 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateOf
@@ -96,6 +99,44 @@ class GlassBackdropState {
 
 val LocalGlassBackdrop = compositionLocalOf<GlassBackdropState?> { null }
 
+/** Records whatever this modifier wraps, so glass drawn above it can blur it. API 31+ only. */
+@Composable
+fun Modifier.glassSource(state: GlassBackdropState): Modifier {
+    val sourceLayer = rememberGraphicsLayer()
+    val blurLayer = rememberGraphicsLayer()
+    val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val blurPx = with(LocalDensity.current) { LocalGlassPalette.current.blurRadius.toPx() }
+
+    DisposableEffect(state, blurLayer) {
+        if (canBlur) state.layer = blurLayer
+        onDispose { if (state.layer === blurLayer) state.layer = null }
+    }
+
+    return this
+        .onGloballyPositioned { state.origin = it.positionInRoot() }
+        .drawWithContent {
+            if (canBlur) {
+                sourceLayer.record { this@drawWithContent.drawContent() }
+                blurLayer.renderEffect = BlurEffect(blurPx, blurPx, TileMode.Clamp)
+                blurLayer.record { drawLayer(sourceLayer) }
+                drawLayer(sourceLayer)
+            } else {
+                drawContent()
+            }
+        }
+}
+
+private val LocalOverBlurredPage = compositionLocalOf { false }
+
+/** For sheets shown over an already blurred page: a light tint is enough, no sampling needed. */
+@Composable
+fun OverBlurredPage(content: @Composable () -> Unit) {
+    CompositionLocalProvider(
+        LocalOverBlurredPage provides (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S),
+        content = content
+    )
+}
+
 /** True for surfaces nested in a sheet or card, which only need a faint clear tint. */
 private val LocalInsideGlass = compositionLocalOf { false }
 
@@ -110,7 +151,6 @@ fun LiquidGlassBackdrop(
     isPrivate: Boolean = false,
     useWallpaper: Boolean = true,
     blurStrength: Dp = 0.dp,
-    backdropState: GlassBackdropState? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val palette = LocalGlassPalette.current
@@ -127,37 +167,14 @@ fun LiquidGlassBackdrop(
     val orbAccent = if (isPrivate) palette.privateGlow else palette.accentGlow
     val wallpaperRes = if (palette.isDark) R.drawable.img_glass_bg_dark else R.drawable.img_glass_bg_light
 
-    val state = backdropState ?: remember { GlassBackdropState() }
-    val sourceLayer = rememberGraphicsLayer()
-    val blurLayer = rememberGraphicsLayer()
-    val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val glassBlurPx = with(LocalDensity.current) { palette.blurRadius.toPx() }
-
-    DisposableEffect(state, blurLayer) {
-        if (canBlur) state.layer = blurLayer
-        onDispose { if (state.layer === blurLayer) state.layer = null }
-    }
+    val state = remember { GlassBackdropState() }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(palette.backgroundBase)
     ) {
-      Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .onGloballyPositioned { state.origin = it.positionInRoot() }
-            .drawWithContent {
-                if (canBlur) {
-                    sourceLayer.record { this@drawWithContent.drawContent() }
-                    blurLayer.renderEffect = BlurEffect(glassBlurPx, glassBlurPx, TileMode.Clamp)
-                    blurLayer.record { drawLayer(sourceLayer) }
-                    drawLayer(sourceLayer)
-                } else {
-                    drawContent()
-                }
-            }
-      ) {
+      Box(modifier = Modifier.fillMaxSize().glassSource(state)) {
         if (useWallpaper) {
             val imgModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && blurStrength > 0.dp) {
                 Modifier
@@ -253,8 +270,18 @@ fun Modifier.liquidGlass(
     val palette = LocalGlassPalette.current
     val backdrop = LocalGlassBackdrop.current
     val nested = LocalInsideGlass.current
-    val blurred = backdrop?.layer != null
+    val overBlur = LocalOverBlurredPage.current
+    val blurred = overBlur || backdrop?.layer != null
     var origin by remember { mutableStateOf(Offset.Zero) }
+    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    // Slide animations move the surface without a new layout pass, so follow it while it enters.
+    LaunchedEffect(Unit) {
+        val start = withFrameNanos { it }
+        do {
+            val now = withFrameNanos { it }
+            coordinates?.let { if (it.isAttached) origin = it.positionInRoot() }
+        } while (now - start < 800_000_000L)
+    }
     val fill = when {
         // Inside another glass surface: a faint clear sheet is enough.
         nested -> Color.White.copy(alpha = if (palette.isDark) 0.07f else 0.40f)
@@ -292,10 +319,13 @@ fun Modifier.liquidGlass(
             }
         )
         .clip(shape)
-        .onGloballyPositioned { origin = it.positionInRoot() }
+        .onGloballyPositioned {
+            coordinates = it
+            origin = it.positionInRoot()
+        }
         .drawBehind {
             val layer = backdrop?.layer
-            if (layer != null && !nested) {
+            if (layer != null && !nested && !overBlur) {
                 translate(backdrop!!.origin.x - origin.x, backdrop.origin.y - origin.y) {
                     drawLayer(layer)
                 }
