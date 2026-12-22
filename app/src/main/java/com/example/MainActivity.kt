@@ -105,6 +105,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val bottomBarOffsetDp by viewModel.bottomBarOffsetDp.collectAsStateWithLifecycle()
             GoatBrowserTheme(themeMode = themeMode) {
                 GoatBrowserRoot(viewModel = viewModel)
             }
@@ -292,6 +293,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .padding(bottom = if (activeTab.isHomePage) 0.dp else 92.dp)
                 .then(
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && pageBlur > 0.dp) {
                         Modifier.blur(pageBlur, BlurredEdgeTreatment.Rectangle)
@@ -428,7 +430,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                     onCollapseToBubble = {
                         isToolbarCollapsed = true
                     },
-                    modifier = Modifier.align(Alignment.BottomCenter)
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomBarOffsetDp.dp)
                 )
             }
         }
@@ -566,6 +568,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         mediaRadarEnabled = state.mediaRadarEnabled,
                         mediaAutoBadge = state.mediaAutoBadge,
                         useAppVideoPlayer = state.useAppVideoPlayer,
+                        bottomBarOffsetDp = bottomBarOffsetDp,
                         defaultVideoQuality = state.defaultVideoQuality,
                         defaultSubtitleFormat = state.defaultSubtitleFormat,
                         engineVersionLabel = viewModel.engineVersionLabel,
@@ -625,6 +628,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         onSetMediaRadarEnabled = viewModel::setMediaRadarEnabled,
                         onSetMediaAutoBadge = viewModel::setMediaAutoBadge,
                         onSetUseAppVideoPlayer = viewModel::setUseAppVideoPlayer,
+                        onSetBottomBarOffset = viewModel::setBottomBarOffset,
                         onSetDefaultVideoQuality = viewModel::setDefaultVideoQuality,
                         onSetDefaultSubtitleFormat = viewModel::setDefaultSubtitleFormat,
                         onClearBrowsingData = viewModel::clearAllBrowsingData,
