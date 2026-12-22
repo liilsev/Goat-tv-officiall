@@ -293,7 +293,6 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = if (activeTab.isHomePage) 0.dp else 92.dp)
                 .then(
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && pageBlur > 0.dp) {
                         Modifier.blur(pageBlur, BlurredEdgeTreatment.Rectangle)
