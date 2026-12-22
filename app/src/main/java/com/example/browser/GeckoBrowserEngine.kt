@@ -9,6 +9,11 @@ import com.example.media.DetectedMediaItem
 import com.example.media.MediaCategory
 import com.example.media.MediaFormatHelper
 import com.example.media.MediaJunkFilter
+import com.example.media.PageMediaScanner
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.ContentBlocking
@@ -44,6 +49,7 @@ class GeckoBrowserEngine(
     private var useAppVideoPlayer: Boolean = false
     private var mediaRadarPort: WebExtension.Port? = null
     private val extHits = AtomicInteger(0)
+    private val mediaScanScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val radarMessageDelegate = object : WebExtension.MessageDelegate {
         override fun onConnect(port: WebExtension.Port) {
@@ -383,6 +389,15 @@ class GeckoBrowserEngine(
                 }
                 if (success && mediaRadarEnabled) {
                     rescanMedia()
+                    val finishedUrl = tabUrls[tabId].orEmpty()
+                    if (com.example.media.YouTubeMediaParser.isYouTubeUrl(finishedUrl)) {
+                        mediaScanScope.launch {
+                            val extracted = PageMediaScanner.scanUrl(finishedUrl)
+                            if (extracted.isNotEmpty()) {
+                                postMain { listener.onMediaDetected(extracted) }
+                            }
+                        }
+                    }
                 }
             }
 
