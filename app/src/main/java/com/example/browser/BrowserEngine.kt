@@ -19,6 +19,7 @@ interface SessionEventListener {
     fun onExtensionsUpdated(extensions: List<ExtensionEntry>)
     fun onRadarStatusChanged(connected: Boolean) {}
     fun onRadarDiagnostic(status: String) {}
+    fun onPageScroll(tabId: String, scrollDeltaY: Int) {}
     fun onInlinePlayerSync(state: InlinePlayerState) {}
     fun onInlinePlayerClosed() {}
     fun onSearchEngineRedirected(fromUrl: String, toUrl: String) {}
