@@ -105,7 +105,6 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
-    val bottomBarOffsetDp by viewModel.bottomBarOffsetDp.collectAsStateWithLifecycle()
             GoatBrowserTheme(themeMode = themeMode) {
                 GoatBrowserRoot(viewModel = viewModel)
             }
@@ -129,6 +128,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val bottomBarOffsetDp by viewModel.bottomBarOffsetDp.collectAsStateWithLifecycle()
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
     val history by viewModel.history.collectAsStateWithLifecycle()
     val closedTabs by viewModel.closedTabs.collectAsStateWithLifecycle()
