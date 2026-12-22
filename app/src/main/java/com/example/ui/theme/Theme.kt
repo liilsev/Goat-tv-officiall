@@ -1,0 +1,75 @@
+package com.example.ui.theme
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Color
+import com.example.ui.designsystem.DarkGlassPalette
+import com.example.ui.designsystem.LightGlassPalette
+import com.example.ui.designsystem.LocalGlassPalette
+import com.example.ui.designsystem.ThemeMode
+
+private val GoatDarkColorScheme = darkColorScheme(
+    primary = ElectricPurple,
+    onPrimary = Color.White,
+    primaryContainer = ElectricPurpleDeep,
+    onPrimaryContainer = AmethystMist,
+    secondary = ElectricPurpleBright,
+    onSecondary = ObsidianVoid,
+    secondaryContainer = ObsidianSurface,
+    onSecondaryContainer = ObsidianTextPrimary,
+    background = ObsidianVoid,
+    onBackground = ObsidianTextPrimary,
+    surface = ObsidianBase,
+    onSurface = ObsidianTextPrimary,
+    surfaceVariant = ObsidianElevated,
+    onSurfaceVariant = ObsidianTextSecondary,
+    error = SignalError,
+    onError = Color.Black,
+    outline = Color(0x3DFFFFFF)
+)
+
+private val GoatLightColorScheme = lightColorScheme(
+    primary = ElectricPurpleDeep,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFE9DDFF),
+    onPrimaryContainer = PorcelainTextPrimary,
+    secondary = ElectricPurple,
+    onSecondary = Color.White,
+    secondaryContainer = PorcelainBase,
+    onSecondaryContainer = PorcelainTextPrimary,
+    background = PorcelainCanvas,
+    onBackground = PorcelainTextPrimary,
+    surface = PorcelainElevated,
+    onSurface = PorcelainTextPrimary,
+    surfaceVariant = PorcelainBase,
+    onSurfaceVariant = PorcelainTextSecondary,
+    error = Color(0xFFE11D48),
+    onError = Color.White,
+    outline = Color(0x336D28D9)
+)
+
+@Composable
+fun GoatBrowserTheme(
+    themeMode: ThemeMode = ThemeMode.DARK,
+    content: @Composable () -> Unit
+) {
+    val useDark = when (themeMode) {
+        ThemeMode.DARK -> true
+        ThemeMode.LIGHT -> false
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+    }
+    val colorScheme = if (useDark) GoatDarkColorScheme else GoatLightColorScheme
+    val glassPalette = if (useDark) DarkGlassPalette else LightGlassPalette
+
+    CompositionLocalProvider(LocalGlassPalette provides glassPalette) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = GoatTypography,
+            content = content
+        )
+    }
+}

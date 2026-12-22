@@ -1,0 +1,65 @@
+package com.example.browser
+
+import android.content.Context
+import android.view.View
+import com.example.media.DetectedMediaItem
+
+interface SessionEventListener {
+    fun onLocationChange(tabId: String, url: String, canGoBack: Boolean? = null, canGoForward: Boolean? = null)
+    fun onTitleChange(tabId: String, title: String)
+    fun onProgressChange(tabId: String, progress: Int)
+    fun onLoadingStateChange(tabId: String, isLoading: Boolean)
+    fun onNavigationStateChange(tabId: String, canGoBack: Boolean, canGoForward: Boolean)
+    fun onSecurityChange(tabId: String, isSecure: Boolean)
+    fun onTrackerBlocked(tabId: String)
+    fun onFullScreenChange(tabId: String, fullScreen: Boolean)
+    fun onNewTabRequested(url: String, isPrivate: Boolean)
+    fun onMediaDetected(items: List<DetectedMediaItem>)
+    fun onExternalDownload(pageUrl: String, downloadUrl: String, contentType: String, contentLength: Long)
+    fun onExtensionsUpdated(extensions: List<ExtensionEntry>)
+    fun onRadarStatusChanged(connected: Boolean) {}
+    fun onRadarDiagnostic(status: String) {}
+    fun onInlinePlayerSync(state: InlinePlayerState) {}
+    fun onInlinePlayerClosed() {}
+    fun onSearchEngineRedirected(fromUrl: String, toUrl: String) {}
+    fun onAndroidPermissionsRequested(permissions: Array<String>, onResult: (Boolean) -> Unit) {
+        onResult(false)
+    }
+    fun onFileChooserRequested(
+        multiple: Boolean,
+        mimeTypes: Array<String>,
+        onResult: (List<android.net.Uri>?) -> Unit
+    ) {
+        onResult(null)
+    }
+}
+
+interface BrowserEngine {
+    val isReady: Boolean
+    val engineVersionLabel: String
+
+    fun initialize(context: Context, javaScriptEnabled: Boolean, trackingProtectionEnabled: Boolean)
+    fun createSession(tab: BrowserTab, trackingProtectionEnabled: Boolean)
+    fun closeSession(tabId: String)
+    fun loadUrl(tabId: String, url: String)
+    fun goBack(tabId: String)
+    fun goForward(tabId: String)
+    fun reload(tabId: String)
+    fun stop(tabId: String)
+    fun setDesktopMode(tabId: String, enabled: Boolean)
+    fun setTrackingProtection(tabId: String, enabled: Boolean)
+    fun setBlockThirdPartyCookies(enabled: Boolean)
+    fun setJavaScriptEnabled(enabled: Boolean)
+    fun setMediaRadarEnabled(enabled: Boolean)
+    fun setUseAppVideoPlayer(enabled: Boolean) {}
+    fun restoreSiteVideoPlayer() {}
+    fun rescanMedia() {}
+    fun setExtensionEnabled(id: String, enabled: Boolean)
+    fun installExtensionFromUrl(url: String, onResult: (String) -> Unit)
+    fun findInPage(tabId: String, query: String, backwards: Boolean = false)
+    fun clearFindInPage(tabId: String)
+    fun createRenderView(context: Context): View?
+    fun attachTabToView(tabId: String, view: View?)
+    fun clearBrowsingData()
+    fun shutdown()
+}

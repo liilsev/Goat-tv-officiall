@@ -1,0 +1,6 @@
+{
+  "name": "Goat Browser",
+  "description": "Liquid Glass Android browser powered by GeckoView with tabs, private browsing, and custom navigation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

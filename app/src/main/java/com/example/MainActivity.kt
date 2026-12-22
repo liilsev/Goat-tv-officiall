@@ -1,0 +1,697 @@
+package com.example
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.browser.BrowserOverlay
+import com.example.browser.BrowserPermissions
+import com.example.browser.BrowserTab
+import com.example.browser.BrowserViewModel
+import com.example.media.BrowserNotifications
+import com.example.ui.components.BookmarksSheet
+import com.example.ui.components.BrowserHomeScreen
+import com.example.ui.components.BrowserMenuSheet
+import com.example.ui.components.DownloadManagerSheet
+import com.example.ui.components.ExtensionsSheet
+import com.example.ui.components.FloatingFindInPageBar
+import com.example.ui.components.FloatingGlassBottomToolbar
+import com.example.ui.components.HistorySheet
+import com.example.ui.components.InlineAppVideoPlayer
+import com.example.ui.components.MediaRadarSheet
+import com.example.ui.components.SettingsSheet
+import com.example.ui.components.StreamPlayerDialog
+import com.example.ui.components.TabSwitcherOverlay
+import com.example.ui.designsystem.LiquidGlassBackdrop
+import com.example.ui.designsystem.LiquidGlassPill
+import com.example.ui.designsystem.LocalGlassPalette
+import com.example.ui.theme.GoatBrowserTheme
+import kotlinx.coroutines.delay
+
+class MainActivity : ComponentActivity() {
+
+    private val viewModel: BrowserViewModel by viewModels {
+        val app = application as GoatBrowserApp
+        BrowserViewModel.Factory(app.repository, app.preferences, app.downloadEngine)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        viewModel.initialize(applicationContext, intent?.dataString)
+        viewModel.openOverlayFromNotification(intent?.getStringExtra(BrowserNotifications.EXTRA_OPEN_OVERLAY))
+
+        setContent {
+            val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+            GoatBrowserTheme(themeMode = themeMode) {
+                GoatBrowserRoot(viewModel = viewModel)
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.getStringExtra(BrowserNotifications.EXTRA_OPEN_OVERLAY)?.let { overlay ->
+            viewModel.openOverlayFromNotification(overlay)
+        }
+        intent.dataString?.let { url ->
+            viewModel.openNewTab(url = url, isPrivate = false)
+        }
+    }
+}
+
+@Composable
+fun GoatBrowserRoot(viewModel: BrowserViewModel) {
+    val context = LocalContext.current
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
+    val history by viewModel.history.collectAsStateWithLifecycle()
+    val closedTabs by viewModel.closedTabs.collectAsStateWithLifecycle()
+    val shortcuts by viewModel.shortcuts.collectAsStateWithLifecycle()
+    val downloads by viewModel.downloads.collectAsStateWithLifecycle()
+    val palette = LocalGlassPalette.current
+
+    val activeTab = state.activeTab ?: BrowserTab()
+    val isBookmarked = remember(bookmarks, activeTab.url) { bookmarks.any { it.url == activeTab.url } }
+
+    var isToolbarCollapsed by remember { mutableStateOf(false) }
+    var toolbarInteractionNonce by remember { mutableIntStateOf(0) }
+    var browserViewportSize by remember { mutableStateOf(IntSize.Zero) }
+    var permissionsRevision by remember { mutableIntStateOf(0) }
+    var pendingPermissionCallback by remember { mutableStateOf<((Boolean) -> Unit)?>(null) }
+    var pendingFileCallback by remember { mutableStateOf<((List<Uri>?) -> Unit)?>(null) }
+    var hasAutoPromptedPermissions by remember { mutableStateOf(false) }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        permissionsRevision += 1
+        val cb = pendingPermissionCallback
+        pendingPermissionCallback = null
+        if (cb != null) {
+            val allGranted = results.values.isNotEmpty() && results.values.all { it }
+            val anyLocationGranted = results.entries.any { (k, v) ->
+                v && (k == android.Manifest.permission.ACCESS_FINE_LOCATION || k == android.Manifest.permission.ACCESS_COARSE_LOCATION)
+            }
+            val locationOnly = results.keys.all {
+                it == android.Manifest.permission.ACCESS_FINE_LOCATION || it == android.Manifest.permission.ACCESS_COARSE_LOCATION
+            }
+            cb(if (locationOnly) anyLocationGranted else allGranted)
+        } else {
+            val grantedCount = results.values.count { it }
+            val totalCount = results.size
+            if (totalCount > 0) {
+                viewModel.showToast(
+                    if (grantedCount == totalCount) "All requested permissions enabled"
+                    else "$grantedCount/$totalCount permissions enabled"
+                )
+            }
+        }
+    }
+
+    val singleFileLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val cb = pendingFileCallback
+        pendingFileCallback = null
+        cb?.invoke(uri?.let { listOf(it) })
+    }
+
+    val multiFileLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        val cb = pendingFileCallback
+        pendingFileCallback = null
+        cb?.invoke(uris.takeIf { it.isNotEmpty() })
+    }
+
+    DisposableEffect(lifecycleOwner, viewModel) {
+        viewModel.setSystemHandlers(
+            onPermissions = { permissions, callback ->
+                val missing = permissions.filter { !BrowserPermissions.isGranted(context, it) }.toTypedArray()
+                if (missing.isEmpty()) {
+                    callback(true)
+                } else {
+                    pendingPermissionCallback = callback
+                    permissionLauncher.launch(missing)
+                }
+            },
+            onFileChooser = { multiple, mimeTypes, callback ->
+                pendingFileCallback = callback
+                val accept = mimeTypes.ifEmpty { arrayOf("*/*") }
+                runCatching {
+                    if (multiple) multiFileLauncher.launch(accept) else singleFileLauncher.launch(accept)
+                }.onFailure {
+                    pendingFileCallback = null
+                    callback(null)
+                }
+            }
+        )
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                permissionsRevision += 1
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            viewModel.clearSystemHandlers()
+        }
+    }
+
+    // Prompt once on first launch for any missing runtime browser permissions (notifications, camera, mic, location, BT)
+    LaunchedEffect(Unit) {
+        if (!hasAutoPromptedPermissions) {
+            hasAutoPromptedPermissions = true
+            val missing = BrowserPermissions.missingRuntimePermissions(context)
+            if (missing.isNotEmpty()) {
+                delay(1200L)
+                if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                    permissionLauncher.launch(missing)
+                }
+            }
+        }
+    }
+
+    // Auto-hide bottom toolbar into a compact floating bubble after idle browsing on web pages
+    LaunchedEffect(
+        activeTab.id,
+        activeTab.url,
+        activeTab.isHomePage,
+        activeTab.isLoading,
+        state.isAddressBarEditing,
+        state.overlay,
+        state.findInPage.active,
+        toolbarInteractionNonce
+    ) {
+        if (activeTab.isHomePage || state.isAddressBarEditing || state.overlay != BrowserOverlay.NONE || state.findInPage.active) {
+            isToolbarCollapsed = false
+        } else if (!activeTab.isLoading) {
+            isToolbarCollapsed = false
+            delay(4500L)
+            isToolbarCollapsed = true
+        }
+    }
+
+    LaunchedEffect(state.toastMessage) {
+        if (state.toastMessage != null) {
+            delay(2500L)
+            viewModel.dismissToast()
+        }
+    }
+
+    BackHandler(
+        enabled = state.streamPreview != null ||
+            state.overlay != BrowserOverlay.NONE ||
+            state.findInPage.active ||
+            state.isAddressBarEditing ||
+            activeTab.canGoBack ||
+            !activeTab.isHomePage
+    ) {
+        when {
+            state.streamPreview != null -> viewModel.closeStreamPreview()
+            state.overlay != BrowserOverlay.NONE -> viewModel.setOverlay(BrowserOverlay.NONE)
+            state.findInPage.active -> viewModel.setFindInPageActive(false)
+            state.isAddressBarEditing -> viewModel.cancelEditingAddress()
+            activeTab.canGoBack -> viewModel.goBack()
+            !activeTab.isHomePage -> viewModel.goHome()
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (activeTab.isHomePage || !state.engineReady) {
+            LiquidGlassBackdrop(isPrivate = activeTab.isPrivate, useWallpaper = state.useWallpaperOnHome) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                    BrowserHomeScreen(
+                        isPrivate = activeTab.isPrivate,
+                        searchEngine = state.searchEngine,
+                        onSearchTap = viewModel::startEditingAddress
+                    )
+                }
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(palette.backgroundBase)
+                    .clipToBounds()
+                    .onSizeChanged { browserViewportSize = it }
+            ) {
+                AndroidView(
+                    factory = { ctx -> viewModel.createRenderView(ctx) ?: android.view.View(ctx) },
+                    update = { view -> viewModel.attachActiveTabToView(view) },
+                    modifier = Modifier.fillMaxSize()
+                )
+                val inlineState = state.inlinePlayer
+                if (state.useAppVideoPlayer &&
+                    inlineState != null &&
+                    state.overlay == BrowserOverlay.NONE &&
+                    state.streamPreview == null
+                ) {
+                    InlineAppVideoPlayer(
+                        state = inlineState,
+                        containerSize = browserViewportSize,
+                        isPrivate = activeTab.isPrivate,
+                        onExpand = viewModel::expandInlinePlayer,
+                        onDownload = { url, title, cat, fmt, pageUrl ->
+                            viewModel.downloadMedia(url, title, cat, fmt, pageUrl, null)
+                        },
+                        onSendToTelegram = { url, title, fmt, pageUrl ->
+                            viewModel.sendLinkToTelegramBot(url, title, fmt, pageUrl)
+                        },
+                        onRestoreSitePlayer = viewModel::restoreSiteVideoPlayer
+                    )
+                }
+            }
+        }
+
+        // Address bar scrim
+        AnimatedVisibility(visible = state.isAddressBarEditing, enter = fadeIn(), exit = fadeOut()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(palette.scrim)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = viewModel::cancelEditingAddress)
+            )
+        }
+
+        // Floating Find-in-Page Bar (top) & Bottom Glass Toolbar / Auto-Hide Bubble
+        if (!state.isFullScreen && state.overlay != BrowserOverlay.TABS) {
+            FloatingFindInPageBar(
+                state = state.findInPage,
+                isPrivate = activeTab.isPrivate,
+                onQueryChange = viewModel::updateFindQuery,
+                onFindPrev = { viewModel.findNext(backwards = true) },
+                onFindNext = { viewModel.findNext(backwards = false) },
+                onClose = { viewModel.setFindInPageActive(false) },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 8.dp)
+            )
+
+            FloatingGlassBottomToolbar(
+                tab = activeTab,
+                tabCount = state.activeTabCountInMode,
+                mediaCount = state.activePageMedia.size,
+                isEditing = state.isAddressBarEditing,
+                inputValue = state.addressInput,
+                searchEngine = state.searchEngine,
+                trackingProtectionEnabled = state.trackingProtectionEnabled,
+                collapsed = isToolbarCollapsed,
+                onStartEditing = {
+                    isToolbarCollapsed = false
+                    toolbarInteractionNonce += 1
+                    viewModel.startEditingAddress()
+                },
+                onInputChange = viewModel::updateAddressInput,
+                onSubmit = { query ->
+                    toolbarInteractionNonce += 1
+                    viewModel.navigateFromInput(query)
+                },
+                onCancelEditing = {
+                    toolbarInteractionNonce += 1
+                    viewModel.cancelEditingAddress()
+                },
+                onReloadOrStop = {
+                    toolbarInteractionNonce += 1
+                    viewModel.reloadOrStop()
+                },
+                onOpenMediaRadar = {
+                    isToolbarCollapsed = false
+                    toolbarInteractionNonce += 1
+                    viewModel.setOverlay(BrowserOverlay.MEDIA)
+                },
+                onHome = {
+                    isToolbarCollapsed = false
+                    toolbarInteractionNonce += 1
+                    viewModel.goHome()
+                },
+                onOpenTabs = {
+                    isToolbarCollapsed = false
+                    viewModel.setOverlay(BrowserOverlay.TABS)
+                },
+                onOpenMenu = {
+                    isToolbarCollapsed = false
+                    viewModel.setOverlay(BrowserOverlay.MENU)
+                },
+                onExpandBubble = {
+                    isToolbarCollapsed = false
+                    toolbarInteractionNonce += 1
+                },
+                onCollapseToBubble = {
+                    isToolbarCollapsed = true
+                },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
+
+        // Modal Sheet Scrim
+        val showSheetScrim = state.overlay !in setOf(BrowserOverlay.NONE, BrowserOverlay.TABS)
+        AnimatedVisibility(visible = showSheetScrim, enter = fadeIn(), exit = fadeOut()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(palette.scrim)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                        viewModel.setOverlay(BrowserOverlay.NONE)
+                    }
+            )
+        }
+
+        // Modal Sheets
+        AnimatedVisibility(
+            visible = showSheetScrim,
+            enter = slideInVertically { it } + fadeIn(),
+            exit = slideOutVertically { it } + fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+        ) {
+            when (state.overlay) {
+                BrowserOverlay.MENU -> BrowserMenuSheet(
+                    activeTab = activeTab,
+                    isBookmarked = isBookmarked,
+                    mediaCount = state.activePageMedia.size,
+                    downloadsCount = downloads.size,
+                    onNewTab = { viewModel.openNewTab(isPrivate = false) },
+                    onNewPrivateTab = { viewModel.openNewTab(isPrivate = true) },
+                    onToggleBookmark = { viewModel.toggleCurrentBookmark(); viewModel.setOverlay(BrowserOverlay.NONE) },
+                    onToggleDesktopMode = { viewModel.toggleDesktopMode(); viewModel.setOverlay(BrowserOverlay.NONE) },
+                    onFindInPage = { viewModel.setFindInPageActive(true) },
+                    onCopyUrl = { copyTextToClipboard(context, activeTab.url); viewModel.showToast("Link copied"); viewModel.setOverlay(BrowserOverlay.NONE) },
+                    onShareUrl = { shareUrl(context, activeTab.title, activeTab.url); viewModel.setOverlay(BrowserOverlay.NONE) },
+                    onOpenMediaRadar = { viewModel.setOverlay(BrowserOverlay.MEDIA) },
+                    onOpenDownloads = { viewModel.setOverlay(BrowserOverlay.DOWNLOADS) },
+                    onOpenBookmarks = { viewModel.setOverlay(BrowserOverlay.BOOKMARKS) },
+                    onOpenHistory = { viewModel.setOverlay(BrowserOverlay.HISTORY) },
+                    onOpenExtensions = { viewModel.setOverlay(BrowserOverlay.EXTENSIONS) },
+                    onOpenSettings = { viewModel.setOverlay(BrowserOverlay.SETTINGS) },
+                    onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) }
+                )
+
+                BrowserOverlay.MEDIA -> MediaRadarSheet(
+                    pageItems = state.activePageMedia,
+                    allItems = state.detectedMedia,
+                    radarConnected = state.radarConnected,
+                    radarDiagnostic = state.radarDiagnostic,
+                    probingHlsId = state.probingHlsId,
+                    defaultSubtitleFormat = state.defaultSubtitleFormat,
+                    isPrivate = activeTab.isPrivate,
+                    onRescan = viewModel::rescanMedia,
+                    onDownload = { url, title, cat, fmt, pageUrl, conv ->
+                        viewModel.downloadMedia(url, title, cat, fmt, pageUrl, conv)
+                    },
+                    onPreview = { url, title, fmt, pageUrl, cat ->
+                        viewModel.openStreamPreview(url, title, fmt, pageUrl, cat, showDownloadAction = true)
+                    },
+                    onSendToTelegram = { url, title, fmt, pageUrl ->
+                        viewModel.sendLinkToTelegramBot(url, title, fmt, pageUrl)
+                    },
+                    onTestManualUrl = viewModel::previewManualUrl,
+                    onDownloadAllSubtitles = viewModel::downloadAllSubtitles,
+                    onProbeHls = viewModel::probeHlsForItem,
+                    onAddManualUrl = viewModel::addManualDownloadUrl,
+                    onCopyUrl = { url -> copyTextToClipboard(context, url); viewModel.showToast("Media link copied") },
+                    onShareUrl = { title, url -> shareUrl(context, title, url) },
+                    onOpenDownloads = { viewModel.setOverlay(BrowserOverlay.DOWNLOADS) },
+                    onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) }
+                )
+
+                BrowserOverlay.DOWNLOADS -> DownloadManagerSheet(
+                    downloads = downloads,
+                    isPrivate = activeTab.isPrivate,
+                    onAddManualUrl = viewModel::addManualDownloadUrl,
+                    onTestManualUrl = viewModel::previewManualUrl,
+                    onStreamPreview = viewModel::previewDownload,
+                    onSendToTelegram = { item ->
+                        viewModel.sendLinkToTelegramBot(item.url, item.fileName, item.format, item.pageUrl)
+                    },
+                    onPause = viewModel::pauseDownload,
+                    onResumeOrRetry = viewModel::resumeOrRetryDownload,
+                    onCancel = viewModel::cancelDownload,
+                    onDelete = viewModel::deleteDownload,
+                    onRename = viewModel::renameDownload,
+                    onOpen = viewModel::openDownload,
+                    onShare = viewModel::shareDownload,
+                    onCopyUrl = { url -> copyTextToClipboard(context, url); viewModel.showToast("Source URL copied") },
+                    onExtractAudio = viewModel::extractAudio,
+                    onConvertSubtitle = viewModel::convertSubtitle,
+                    onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) }
+                )
+
+                BrowserOverlay.BOOKMARKS -> BookmarksSheet(
+                    bookmarks = bookmarks,
+                    isPrivate = activeTab.isPrivate,
+                    onOpenUrl = { url -> viewModel.navigateTab(activeTab.id, url) },
+                    onSaveBookmark = viewModel::saveBookmark,
+                    onDelete = viewModel::deleteBookmark,
+                    onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) }
+                )
+
+                BrowserOverlay.HISTORY -> HistorySheet(
+                    history = history,
+                    closedTabs = closedTabs,
+                    isPrivate = activeTab.isPrivate,
+                    onOpenUrl = { url -> viewModel.navigateTab(activeTab.id, url) },
+                    onRestoreClosedTab = viewModel::restoreClosedTab,
+                    onDelete = viewModel::deleteHistoryEntry,
+                    onClearAll = viewModel::clearHistory,
+                    onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) }
+                )
+
+                BrowserOverlay.EXTENSIONS -> ExtensionsSheet(
+                    extensions = state.extensions,
+                    isPrivate = activeTab.isPrivate,
+                    onToggleExtension = viewModel::toggleExtension,
+                    onInstallFromUrl = viewModel::installExtensionFromUrl,
+                    onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) }
+                )
+
+                BrowserOverlay.SETTINGS -> SettingsSheet(
+                    themeMode = themeMode,
+                    searchEngine = state.searchEngine,
+                    trackingProtectionEnabled = state.trackingProtectionEnabled,
+                    blockThirdPartyCookies = state.blockThirdPartyCookies,
+                    javaScriptEnabled = state.javaScriptEnabled,
+                    showClockOnHome = state.showClockOnHome,
+                    showRecentOnHome = state.showRecentOnHome,
+                    useWallpaperOnHome = state.useWallpaperOnHome,
+                    mediaRadarEnabled = state.mediaRadarEnabled,
+                    mediaAutoBadge = state.mediaAutoBadge,
+                    useAppVideoPlayer = state.useAppVideoPlayer,
+                    defaultVideoQuality = state.defaultVideoQuality,
+                    defaultSubtitleFormat = state.defaultSubtitleFormat,
+                    engineVersionLabel = viewModel.engineVersionLabel,
+                    engineReady = state.engineReady,
+                    isPrivate = activeTab.isPrivate,
+                    permissionStatuses = remember(permissionsRevision) { BrowserPermissions.statusList(context) },
+                    telegramState = state.telegram,
+                    onLinkTelegram = {
+                        viewModel.ensureTelegramPairingDeepLink { deepLink ->
+                            openExternalTelegramLink(context, deepLink) { msg ->
+                                viewModel.showToast(msg)
+                            }
+                        }
+                    },
+                    onVerifyTelegram = viewModel::verifyTelegramLink,
+                    onRefreshTelegramAdmin = viewModel::refreshTelegramAdminStatus,
+                    onSendTelegramTest = viewModel::sendTelegramTestPing,
+                    onUnlinkTelegram = viewModel::unlinkTelegram,
+                    onRequestPermissionGroup = { perms ->
+                        if (perms.isNotEmpty()) {
+                            pendingPermissionCallback = null
+                            permissionLauncher.launch(perms.toTypedArray())
+                        }
+                    },
+                    onGrantAllPermissions = {
+                        val missing = BrowserPermissions.missingRuntimePermissions(context)
+                        if (missing.isEmpty()) {
+                            viewModel.showToast("All browser permissions are already enabled")
+                        } else {
+                            pendingPermissionCallback = null
+                            permissionLauncher.launch(missing)
+                        }
+                    },
+                    onOpenAppSettings = { BrowserPermissions.openAppPermissionSettings(context) },
+                    onSendTestNotification = {
+                        if (BrowserNotifications.hasNotificationPermission(context)) {
+                            BrowserNotifications.sendTestPopupNotification(context)
+                            viewModel.showToast("Test pop-up notification sent")
+                        } else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                            pendingPermissionCallback = { granted ->
+                                if (granted) {
+                                    BrowserNotifications.sendTestPopupNotification(context)
+                                    viewModel.showToast("Test pop-up notification sent")
+                                }
+                            }
+                            permissionLauncher.launch(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS))
+                        }
+                    },
+                    onSetThemeMode = viewModel::setThemeMode,
+                    onSetSearchEngine = viewModel::setSearchEngine,
+                    onSetTrackingProtection = viewModel::setTrackingProtection,
+                    onSetBlockThirdPartyCookies = viewModel::setBlockThirdPartyCookies,
+                    onSetJavaScriptEnabled = viewModel::setJavaScriptEnabled,
+                    onSetShowClock = viewModel::setShowClockOnHome,
+                    onSetShowRecent = viewModel::setShowRecentOnHome,
+                    onSetUseWallpaper = viewModel::setUseWallpaperOnHome,
+                    onSetMediaRadarEnabled = viewModel::setMediaRadarEnabled,
+                    onSetMediaAutoBadge = viewModel::setMediaAutoBadge,
+                    onSetUseAppVideoPlayer = viewModel::setUseAppVideoPlayer,
+                    onSetDefaultVideoQuality = viewModel::setDefaultVideoQuality,
+                    onSetDefaultSubtitleFormat = viewModel::setDefaultSubtitleFormat,
+                    onClearBrowsingData = viewModel::clearAllBrowsingData,
+                    onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) }
+                )
+
+                else -> Unit
+            }
+        }
+
+        // Tab Switcher
+        AnimatedVisibility(
+            visible = state.overlay == BrowserOverlay.TABS,
+            enter = fadeIn() + slideInVertically { it / 6 },
+            exit = fadeOut() + slideOutVertically { it / 6 }
+        ) {
+            TabSwitcherOverlay(
+                normalTabs = state.normalTabs,
+                privateTabs = state.privateTabs,
+                activeTabId = state.activeTabId,
+                showingPrivate = state.showPrivateTabsInSwitcher,
+                onToggleMode = viewModel::setSwitcherPrivateMode,
+                onSelectTab = viewModel::selectTab,
+                onCloseTab = viewModel::closeTab,
+                onCloseAllPrivate = viewModel::closeAllPrivateTabs,
+                onNewTab = { isPrivate -> viewModel.openNewTab(isPrivate = isPrivate) },
+                onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) }
+            )
+        }
+
+        // In-App Stream Preview & Link Tester Player
+        AnimatedVisibility(
+            visible = state.streamPreview != null,
+            enter = fadeIn(),
+            exit = fadeOut()
+        ) {
+            state.streamPreview?.let { previewRequest ->
+                StreamPlayerDialog(
+                    request = previewRequest,
+                    isPrivate = activeTab.isPrivate,
+                    onDownload = { url, title, cat, fmt, pageUrl ->
+                        viewModel.downloadMedia(url, title, cat, fmt, pageUrl, null)
+                    },
+                    onSendToTelegram = { url, title, fmt, pageUrl ->
+                        viewModel.sendLinkToTelegramBot(url, title, fmt, pageUrl)
+                    },
+                    onCopyUrl = { url ->
+                        copyTextToClipboard(context, url)
+                        viewModel.showToast("Media link copied")
+                    },
+                    onDismiss = viewModel::closeStreamPreview
+                )
+            }
+        }
+
+        // Floating Toast
+        AnimatedVisibility(
+            visible = state.toastMessage != null,
+            enter = fadeIn() + slideInVertically { -it },
+            exit = fadeOut() + slideOutVertically { -it },
+            modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 74.dp)
+        ) {
+            state.toastMessage?.let { message ->
+                LiquidGlassPill(
+                    elevated = true,
+                    accented = true,
+                    isPrivate = activeTab.isPrivate,
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
+                ) {
+                    Text(message, style = MaterialTheme.typography.labelLarge, color = palette.textPrimary)
+                }
+            }
+        }
+    }
+}
+
+private fun copyTextToClipboard(context: Context, text: String) {
+    val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+    manager.setPrimaryClip(ClipData.newPlainText("Goat Browser", text))
+}
+
+private fun shareUrl(context: Context, title: String, url: String) {
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, title)
+        putExtra(Intent.EXTRA_TEXT, url)
+    }
+    context.startActivity(Intent.createChooser(intent, "Share link"))
+}
+
+private fun openExternalTelegramLink(context: Context, deepLink: String, onMessage: (String) -> Unit) {
+    runCatching {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(deepLink)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+        onMessage("Tap Start in @ReelRelay_yt_bot, then return & tap Verify Link")
+    }.onFailure {
+        copyTextToClipboard(context, deepLink)
+        onMessage("Telegram app not found — pairing link copied")
+    }
+}
