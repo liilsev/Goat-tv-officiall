@@ -109,8 +109,11 @@
         u.searchParams.has('oad') ||
         u.searchParams.has('ad_flags');
       let category = null;
+      // YouTube sometimes omits the mime query parameter from resource URLs.
+      // Audio-only itags still identify the stream reliably.
+      const audioItags = new Set([139, 140, 141, 171, 172, 249, 250, 251, 256, 258, 335, 336]);
       if (mime.startsWith('video/')) category = 'VIDEO';
-      else if (mime.startsWith('audio/')) category = 'AUDIO';
+      else if (mime.startsWith('audio/') || audioItags.has(itag)) category = 'AUDIO';
       else if (mime.includes('mpegurl') || mime.includes('dash+xml')) category = 'STREAM';
       const label = (!isNaN(itag) && YT_ITAG_LABELS[itag]) ||
         (mime.includes('video/mp4') ? 'MP4' :
