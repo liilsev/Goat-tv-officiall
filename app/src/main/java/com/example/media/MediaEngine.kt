@@ -284,6 +284,12 @@ object MediaFormatHelper {
             ""
         }
         val effectiveCt = ct.ifBlank { queryMime }
+        val youtubeItag = if (YouTubeMediaParser.isVideoPlaybackUrl(url)) {
+            YouTubeMediaParser.extractItag(url)
+        } else {
+            null
+        }
+        val youtubeAudioItags = setOf(139, 140, 141, 171, 172, 249, 250, 251, 256, 258, 335, 336)
         val timedTextFmt = if (YouTubeMediaParser.isYouTubeTimedTextUrl(url)) {
             YouTubeMediaParser.extractQueryParam(url, "fmt")?.trim()?.lowercase().orEmpty()
         } else {
@@ -301,6 +307,8 @@ object MediaFormatHelper {
             pathExt == "mov" || effectiveCt == "video/quicktime" -> "MOV"
             pathExt == "mkv" || effectiveCt == "video/x-matroska" -> "MKV"
             pathExt == "mp3" || effectiveCt == "audio/mpeg" || effectiveCt == "audio/mp3" -> "MP3"
+            youtubeItag in youtubeAudioItags && (youtubeItag == 249 || youtubeItag == 250 || youtubeItag == 251 || youtubeItag == 171 || youtubeItag == 172) -> "WEBM"
+            youtubeItag in youtubeAudioItags -> "M4A"
             pathExt == "m4a" || effectiveCt == "audio/mp4" || effectiveCt == "audio/x-m4a" -> "M4A"
             pathExt == "aac" || effectiveCt.contains("aac") -> "AAC"
             pathExt == "ogg" || effectiveCt.contains("ogg") -> "OGG"
