@@ -13,6 +13,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.app.Activity
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -45,6 +46,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,6 +55,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -67,6 +70,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.core.view.WindowInsetsControllerCompat
 import com.example.browser.BrowserOverlay
 import com.example.browser.BrowserPermissions
 import com.example.browser.BrowserTab
@@ -137,6 +141,22 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
     val shortcuts by viewModel.shortcuts.collectAsStateWithLifecycle()
     val downloads by viewModel.downloads.collectAsStateWithLifecycle()
     val palette = LocalGlassPalette.current
+
+    // Synchronize Android system bars with Goat Browser's active light/dark palette.
+    SideEffect {
+        val activity = context as? Activity
+        activity?.window?.let { window ->
+            val systemBarColor = palette.backgroundBase.toArgb()
+            window.statusBarColor = systemBarColor
+            window.navigationBarColor = systemBarColor
+            window.isNavigationBarContrastEnforced = false
+            window.isStatusBarContrastEnforced = false
+            WindowInsetsControllerCompat(window, window.decorView).apply {
+                isAppearanceLightStatusBars = !palette.isDark
+                isAppearanceLightNavigationBars = !palette.isDark
+            }
+        }
+    }
 
     val activeTab = state.activeTab ?: BrowserTab()
     val toolbarScrollOffset by animateDpAsState(
