@@ -312,8 +312,7 @@ object MediaFormatHelper {
             pathExt == "mp3" || effectiveCt == "audio/mpeg" || effectiveCt == "audio/mp3" -> "MP3"
             youtubeItag != null && youtubeItag in youtubeAudioItags && (youtubeItag == 249 || youtubeItag == 250 || youtubeItag == 251 || youtubeItag == 171 || youtubeItag == 172) -> "WEBM"
             youtubeItag != null && youtubeItag in youtubeAudioItags -> "M4A"
-            // Unknown YouTube playback itags default to video after known audio formats.
-            YouTubeMediaParser.isVideoPlaybackUrl(url) && !effectiveCt.startsWith("audio/") -> "MP4"
+            // Unknown YouTube playback itags are not assumed to be video.
             pathExt == "m4a" || effectiveCt == "audio/mp4" || effectiveCt == "audio/x-m4a" -> "M4A"
             pathExt == "aac" || effectiveCt.contains("aac") -> "AAC"
             pathExt == "ogg" || effectiveCt.contains("ogg") -> "OGG"
