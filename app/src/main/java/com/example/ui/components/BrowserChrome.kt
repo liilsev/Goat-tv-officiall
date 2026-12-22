@@ -130,7 +130,6 @@ fun FloatingGlassBottomToolbar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.navigationBars)
             .imePadding()
             .padding(horizontal = 8.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
