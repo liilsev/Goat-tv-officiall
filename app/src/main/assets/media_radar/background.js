@@ -100,16 +100,20 @@
         u.searchParams.has("oad") ||
         u.searchParams.has("ad_flags");
 
+      // YouTube frequently omits the mime query parameter from videoplayback
+      // requests. The itag is the reliable fallback for audio-only/adaptive streams.
+      const audioItags = new Set([139, 140, 141, 171, 172, 249, 250, 251, 256, 258, 335, 336]);
+      const videoItags = new Set([18, 22, 37, 38, 43, 92, 93, 94, 95, 96, 133, 134, 135, 136, 137, 160, 242, 243, 244, 247, 248, 271, 298, 299, 313, 394, 395, 396, 397, 398, 399, 400, 401]);
       let category = null;
-      if (mime.startsWith("video/")) category = "VIDEO";
-      else if (mime.startsWith("audio/")) category = "AUDIO";
-      else if (mime.includes("mpegurl") || mime.includes("dash+xml")) category = "STREAM";
+      if (mime.includes("mpegurl") || mime.includes("dash+xml")) category = "STREAM";
+      else if (mime.startsWith("audio/") || audioItags.has(itag)) category = "AUDIO";
+      else if (mime.startsWith("video/") || videoItags.has(itag)) category = "VIDEO";
 
       const label = (!isNaN(itag) && YT_ITAG_LABELS[itag]) ||
         (mime.includes("video/mp4") ? "MP4" :
          mime.includes("video/webm") ? "WEBM" :
          mime.includes("audio/mp4") ? "M4A Audio" :
-         mime.includes("audio/webm") ? "OPUS Audio" : "Video");
+         mime.includes("audio/webm") ? "OPUS Audio" : "YouTube Media");
 
       const dedupeKey = id && !isNaN(itag) ? `yt:${id}:${itag}` : (id ? `yt:${id}:${mime}` : "");
       return { mime, clen, itag, isAd, category, label, dedupeKey };
