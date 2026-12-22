@@ -63,8 +63,8 @@ class BrowserViewModel(
     val bottomBarOffsetDp: StateFlow<Int> = MutableStateFlow(0).also { out ->
         viewModelScope.launch { preferences.stateFlow.collect { out.value = it.bottomBarOffsetDp } }
     }
-    val bottomBarVisible = MutableStateFlow(true).asStateFlow()
-    private val mutableBottomBarVisible = bottomBarVisible as MutableStateFlow<Boolean>
+    private val _bottomBarVisible = MutableStateFlow(true)
+    val bottomBarVisible: StateFlow<Boolean> = _bottomBarVisible.asStateFlow()
 
     val themeMode: StateFlow<ThemeMode> = MutableStateFlow(ThemeMode.DARK).also { out ->
         viewModelScope.launch {
@@ -998,7 +998,7 @@ class BrowserViewModel(
     override fun onPageScroll(tabId: String, scrollDeltaY: Int) {
         if (_uiState.value.activeTabId != tabId) return
         // Scrolling toward the top hides the floating bar; scrolling down reveals it.
-        mutableBottomBarVisible.value = scrollDeltaY > 0
+        _bottomBarVisible.value = scrollDeltaY > 0
     }
 
     override fun onLocationChange(tabId: String, url: String, canGoBack: Boolean?, canGoForward: Boolean?) {
