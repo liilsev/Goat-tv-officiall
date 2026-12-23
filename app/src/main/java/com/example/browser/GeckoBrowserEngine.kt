@@ -494,6 +494,22 @@ class GeckoBrowserEngine(
                         postMain { listener.onMediaDetected(listOf(candidate)) }
                     }
                 }
+                // Only react to what the user did (typed or tapped), never to silent redirects by ads.
+                val userStarted = request.hasUserGesture || request.isDirectNavigation
+                val context = appContext
+                if (context != null && userStarted) {
+                    val external = if (ExternalApps.isExternalScheme(uri)) {
+                        ExternalApps.schemeRequest(context, uri) { fallback -> session.loadUri(fallback) }
+                    } else {
+                        val fromHost = tabUrls[tabId]?.let { android.net.Uri.parse(it).host }
+                        val toHost = android.net.Uri.parse(uri).host
+                        if (request.isDirectNavigation || fromHost != toHost) {
+                            ExternalApps.webLinkRequest(context, uri)
+                        } else null
+                    }
+                    external?.let { postMain { listener.onOpenInAppRequested(it) } }
+                }
+
                 return if (uri.startsWith("http://") || uri.startsWith("https://") || uri.startsWith("about:")) {
                     GeckoResult.fromValue(AllowOrDeny.ALLOW)
                 } else {
@@ -704,6 +720,21 @@ class GeckoBrowserEngine(
 
         // File upload prompt delegate powered by Android system document picker (zero storage permission needed)
         session.promptDelegate = object : GeckoSession.PromptDelegate {
+            // navigator.share() from websites
+            override fun onSharePrompt(
+                session: GeckoSession,
+                prompt: GeckoSession.PromptDelegate.SharePrompt
+            ): GeckoResult<GeckoSession.PromptDelegate.PromptResponse> {
+                val context = appContext
+                val shared = context != null && ExternalApps.share(context, prompt.title, prompt.text, prompt.uri)
+                return GeckoResult.fromValue(
+                    prompt.confirm(
+                        if (shared) GeckoSession.PromptDelegate.SharePrompt.Result.SUCCESS
+                        else GeckoSession.PromptDelegate.SharePrompt.Result.FAILURE
+                    )
+                )
+            }
+
             override fun onFilePrompt(
                 session: GeckoSession,
                 prompt: GeckoSession.PromptDelegate.FilePrompt

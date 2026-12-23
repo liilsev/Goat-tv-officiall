@@ -1,5 +1,7 @@
 package com.example
 
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import com.example.media.PlaybackService
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.combine
@@ -202,6 +204,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
     val bottomBarOffsetDp by viewModel.bottomBarOffsetDp.collectAsStateWithLifecycle()
     val bottomBarVisible by viewModel.bottomBarVisible.collectAsStateWithLifecycle()
     val pipOnLeave by viewModel.pipOnLeave.collectAsStateWithLifecycle()
+    val appOpenRequest by viewModel.appOpenRequest.collectAsStateWithLifecycle()
     val backgroundPlay by viewModel.backgroundPlay.collectAsStateWithLifecycle()
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
     val history by viewModel.history.collectAsStateWithLifecycle()
@@ -367,6 +370,25 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
         animationSpec = snap(delayMillis = if (barHidden) 200 else 420),
         label = "page_bottom_inset"
     )
+
+    appOpenRequest?.let { request ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissAppOpenRequest,
+            containerColor = palette.glassFillElevated,
+            title = { Text("Open in ${request.appName}?", color = palette.textPrimary) },
+            text = { Text("This link can be opened outside the browser.", color = palette.textSecondary) },
+            confirmButton = {
+                TextButton(onClick = { viewModel.dismissAppOpenRequest(); request.open() }) {
+                    Text("Open", color = palette.accentBright)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissAppOpenRequest) {
+                    Text("Stay here", color = palette.textSecondary)
+                }
+            }
+        )
+    }
 
     LaunchedEffect(state.toastMessage) {
         if (state.toastMessage != null) {

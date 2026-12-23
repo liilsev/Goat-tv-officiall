@@ -85,6 +85,12 @@ class BrowserViewModel(
         _playback.value = Playback(tabId, title, playing)
     }
 
+    private val _appOpenRequest = MutableStateFlow<AppOpenRequest?>(null)
+    val appOpenRequest: StateFlow<AppOpenRequest?> = _appOpenRequest.asStateFlow()
+
+    override fun onOpenInAppRequested(request: AppOpenRequest) { _appOpenRequest.value = request }
+    fun dismissAppOpenRequest() { _appOpenRequest.value = null }
+
     fun setPlaying(playing: Boolean) {
         _playback.value?.let { engine.setMediaPlaying(it.tabId, playing) }
     }

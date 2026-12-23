@@ -21,6 +21,7 @@ interface SessionEventListener {
     fun onRadarDiagnostic(status: String) {}
     fun onPageScroll(tabId: String, scrollDeltaY: Int) {}
     fun onPlaybackChange(tabId: String, playing: Boolean?) {}
+    fun onOpenInAppRequested(request: AppOpenRequest) {}
     fun onInlinePlayerSync(state: InlinePlayerState) {}
     fun onInlinePlayerClosed() {}
     fun onSearchEngineRedirected(fromUrl: String, toUrl: String) {}
