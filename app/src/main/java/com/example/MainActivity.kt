@@ -764,6 +764,8 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         probingHlsId = state.probingHlsId,
                         defaultSubtitleFormat = state.defaultSubtitleFormat,
                         isPrivate = activeTab.isPrivate,
+                        currentPageUrl = activeTab.url,
+                        onDownloadYouTube = viewModel::downloadYouTube,
                         onRescan = viewModel::rescanMedia,
                         onDownload = { url, title, cat, fmt, pageUrl, conv ->
                             viewModel.downloadMedia(url, title, cat, fmt, pageUrl, conv)
