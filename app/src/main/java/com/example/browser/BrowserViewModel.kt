@@ -686,6 +686,10 @@ class BrowserViewModel(
 
     fun addManualDownloadUrl(rawUrl: String) {
         val clean = rawUrl.trim()
+        if (YouTubeMediaParser.isYouTubeUrl(clean)) {
+            downloadYouTube(clean)
+            return
+        }
         if (!clean.startsWith("http://") && !clean.startsWith("https://")) {
             showToast("Enter a valid http/https URL")
             return
