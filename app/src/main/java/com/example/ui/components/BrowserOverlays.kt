@@ -448,6 +448,7 @@ fun SettingsSheet(
     mediaAutoBadge: Boolean,
     useAppVideoPlayer: Boolean = false,
     barAtTop: Boolean = false,
+    fixedAddressBar: Boolean = true,
     defaultVideoQuality: String,
     defaultSubtitleFormat: String,
     engineVersionLabel: String,
@@ -480,6 +481,7 @@ fun SettingsSheet(
     onSetMediaAutoBadge: (Boolean) -> Unit,
     onSetUseAppVideoPlayer: (Boolean) -> Unit = {},
     onSetBarAtTop: (Boolean) -> Unit = {},
+    onSetFixedAddressBar: (Boolean) -> Unit = {},
     pipOnLeave: Boolean = false,
     backgroundPlay: Boolean = false,
     onSetPipOnLeave: (Boolean) -> Unit = {},
@@ -591,6 +593,7 @@ fun SettingsSheet(
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("TOOLBAR POSITION", style = MaterialTheme.typography.labelMedium, color = palette.accentBright)
                         Text("Show the toolbar at the bottom, or at the top under the status bar.", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
+                        LiquidGlassToggleRow(Icons.Rounded.PushPin, "Keep Search Bar Fixed", "Keep the address/search bar visible while scrolling pages", fixedAddressBar, onSetFixedAddressBar)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             LiquidGlassChip("Bottom", !barAtTop, { onSetBarAtTop(false) }, modifier = Modifier.weight(1f))
                             LiquidGlassChip("Top", barAtTop, { onSetBarAtTop(true) }, modifier = Modifier.weight(1f))
