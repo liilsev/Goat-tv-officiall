@@ -62,8 +62,8 @@ class BrowserViewModel(
     )
     val uiState: StateFlow<BrowserUiState> = _uiState.asStateFlow()
 
-    val bottomBarOffsetDp: StateFlow<Int> = MutableStateFlow(0).also { out ->
-        viewModelScope.launch { preferences.stateFlow.collect { out.value = it.bottomBarOffsetDp } }
+    val barAtTop: StateFlow<Boolean> = MutableStateFlow(false).also { out ->
+        viewModelScope.launch { preferences.stateFlow.collect { out.value = it.barAtTop } }
     }
     val pipOnLeave: StateFlow<Boolean> = MutableStateFlow(false).also { out ->
         viewModelScope.launch { preferences.stateFlow.collect { out.value = it.pipOnLeave } }
@@ -986,7 +986,7 @@ class BrowserViewModel(
             engine.setMediaRadarEnabled(enabled)
         }
     }
-    fun setBottomBarOffset(value: Int) { viewModelScope.launch { preferences.setBottomBarOffset(value) } }
+    fun setBarAtTop(enabled: Boolean) { viewModelScope.launch { preferences.setBarAtTop(enabled) } }
 
     fun setUseAppVideoPlayer(enabled: Boolean) {
         viewModelScope.launch {

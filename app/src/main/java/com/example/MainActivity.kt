@@ -212,7 +212,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
-    val bottomBarOffsetDp by viewModel.bottomBarOffsetDp.collectAsStateWithLifecycle()
+    val barAtTop by viewModel.barAtTop.collectAsStateWithLifecycle()
     val bottomBarVisible by viewModel.bottomBarVisible.collectAsStateWithLifecycle()
     val pipOnLeave by viewModel.pipOnLeave.collectAsStateWithLifecycle()
     val appOpenRequest by viewModel.appOpenRequest.collectAsStateWithLifecycle()
@@ -248,9 +248,10 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
         label = "page_bottom_color"
     )
     // Bar text and icons follow the page brightness so they stay readable.
+    val barColor = if (barAtTop) pageTopColor else pageBottomColor
     val barPalette = when {
         !showsWebPage || sampled == null -> palette
-        pageBottomColor.luminance() > 0.45f -> LightGlassPalette
+        barColor.luminance() > 0.45f -> LightGlassPalette
         else -> DarkGlassPalette
     }
 
@@ -400,7 +401,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
     }
 
     val barHidden = !bottomBarVisible && !state.isAddressBarEditing
-    val dockHeight = ((if (isToolbarCollapsed) 70 else 82) + bottomBarOffsetDp).dp
+    val dockHeight = (if (isToolbarCollapsed) 70 else 82).dp
     // The page reaches 12dp under the dock so its rounded top corners sit over the website.
     val pageBottomInset by animateDpAsState(
         targetValue = if (state.isFullScreen || barHidden) 0.dp else dockHeight - 12.dp,
@@ -467,6 +468,8 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
             }
             .statusBarsPadding()
             .navigationBarsPadding()
+            // A top bar sliding away must not cross the status bar.
+            .clipToBounds()
     ) {
         // The page itself: blurred behind an open menu, and sampled by the bottom bar.
         Box(
@@ -498,9 +501,12 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(pageBottomColor)
+                        .background(barColor)
                         // End the page at the glass dock so site buttons stay tappable.
-                        .padding(bottom = pageBottomInset)
+                        .padding(
+                            top = if (barAtTop) pageBottomInset else 0.dp,
+                            bottom = if (barAtTop) 0.dp else pageBottomInset
+                        )
                         .clipToBounds()
                         .onSizeChanged { browserViewportSize = it }
                 ) {
@@ -555,7 +561,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                     onClose = { viewModel.setFindInPageActive(false) },
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = 8.dp)
+                        .padding(top = if (barAtTop) dockHeight + 8.dp else 8.dp)
                 )
 
                 CompositionLocalProvider(LocalGlassPalette provides barPalette) {
@@ -563,8 +569,11 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                 if (webPage && !state.isAddressBarEditing) {
                     GlassDock(
                         height = dockHeight,
-                        pageColor = pageBottomColor,
-                        modifier = Modifier.align(Alignment.BottomCenter).offset(y = toolbarScrollOffset)
+                        pageColor = barColor,
+                        atTop = barAtTop,
+                        modifier = Modifier
+                            .align(if (barAtTop) Alignment.TopCenter else Alignment.BottomCenter)
+                            .offset(y = if (barAtTop) -toolbarScrollOffset else toolbarScrollOffset)
                     )
                 }
 
@@ -621,7 +630,9 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                     onCollapseToBubble = {
                         isToolbarCollapsed = true
                     },
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomBarOffsetDp.dp).offset(y = toolbarScrollOffset)
+                    modifier = Modifier
+                        .align(if (barAtTop) Alignment.TopCenter else Alignment.BottomCenter)
+                        .offset(y = if (barAtTop) -toolbarScrollOffset else toolbarScrollOffset)
                 )
                 }
                 }
@@ -761,7 +772,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         mediaRadarEnabled = state.mediaRadarEnabled,
                         mediaAutoBadge = state.mediaAutoBadge,
                         useAppVideoPlayer = state.useAppVideoPlayer,
-                        bottomBarOffsetDp = bottomBarOffsetDp,
+                        barAtTop = barAtTop,
                         defaultVideoQuality = state.defaultVideoQuality,
                         defaultSubtitleFormat = state.defaultSubtitleFormat,
                         engineVersionLabel = viewModel.engineVersionLabel,
@@ -821,7 +832,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         onSetMediaRadarEnabled = viewModel::setMediaRadarEnabled,
                         onSetMediaAutoBadge = viewModel::setMediaAutoBadge,
                         onSetUseAppVideoPlayer = viewModel::setUseAppVideoPlayer,
-                        onSetBottomBarOffset = viewModel::setBottomBarOffset,
+                        onSetBarAtTop = viewModel::setBarAtTop,
                         pipOnLeave = pipOnLeave,
                         backgroundPlay = backgroundPlay,
                         onSetPipOnLeave = viewModel::setPipOnLeave,
@@ -887,7 +898,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
             visible = state.toastMessage != null,
             enter = fadeIn() + slideInVertically { -it },
             exit = fadeOut() + slideOutVertically { -it },
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 74.dp)
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = if (barAtTop) 96.dp else 74.dp)
         ) {
             state.toastMessage?.let { message ->
                 LiquidGlassPill(

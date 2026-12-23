@@ -148,10 +148,14 @@ fun InsideGlass(inside: Boolean, content: @Composable () -> Unit) {
  * begins, so it shows the page's lower edge shifted down and blurred, over a light tint.
  */
 @Composable
-fun GlassDock(height: Dp, pageColor: Color, modifier: Modifier = Modifier) {
+fun GlassDock(height: Dp, pageColor: Color, atTop: Boolean, modifier: Modifier = Modifier) {
     val palette = LocalGlassPalette.current
     val backdrop = LocalGlassBackdrop.current
-    val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    val shape = if (atTop) {
+        RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
+    } else {
+        RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    }
     var origin by remember { mutableStateOf(Offset.Zero) }
     Box(
         modifier = modifier
@@ -164,7 +168,8 @@ fun GlassDock(height: Dp, pageColor: Color, modifier: Modifier = Modifier) {
                 backdrop?.layer?.let { layer ->
                     translate(
                         backdrop.origin.x - origin.x,
-                        backdrop.origin.y - origin.y + size.height - 12.dp.toPx()
+                        // Sample the page edge next to the panel: below it at the top, above it at the bottom.
+                        backdrop.origin.y - origin.y + (size.height - 12.dp.toPx()) * if (atTop) -1 else 1
                     ) {
                         drawLayer(layer)
                     }
@@ -177,7 +182,14 @@ fun GlassDock(height: Dp, pageColor: Color, modifier: Modifier = Modifier) {
                     )
                 )
             }
-            .border(1.dp, Brush.verticalGradient(listOf(palette.specularTopLeft, Color.Transparent)), shape)
+            .border(
+                1.dp,
+                Brush.verticalGradient(
+                    if (atTop) listOf(Color.Transparent, palette.specularTopLeft)
+                    else listOf(palette.specularTopLeft, Color.Transparent)
+                ),
+                shape
+            )
     )
 }
 
