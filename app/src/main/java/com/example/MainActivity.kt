@@ -346,6 +346,16 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                     modifier = Modifier
                         .fillMaxSize()
                         .background(palette.backgroundBase)
+                        // End the page above the floating bar so it never covers site buttons.
+                        .padding(
+                            bottom = when {
+                                state.isFullScreen -> 0.dp
+                                // Scrolled out of view: give the page the full height.
+                                !bottomBarVisible && !state.isAddressBarEditing -> 0.dp
+                                isToolbarCollapsed -> (70 + bottomBarOffsetDp).dp
+                                else -> (82 + bottomBarOffsetDp).dp
+                            }
+                        )
                         .clipToBounds()
                         .onSizeChanged { browserViewportSize = it }
                 ) {

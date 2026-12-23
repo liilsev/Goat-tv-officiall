@@ -207,6 +207,7 @@ private fun CollapsedToolbarBubble(
         onClick = onExpand
     ) {
         Row(
+            modifier = Modifier.fillMaxHeight(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
