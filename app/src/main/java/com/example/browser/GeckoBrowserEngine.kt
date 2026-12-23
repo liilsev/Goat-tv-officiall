@@ -101,7 +101,7 @@ class GeckoBrowserEngine(
         private set
 
     override val engineVersionLabel: String
-        get() = "GeckoView 162 • ARM64"
+        get() = "GeckoView 143 • ARM64"
 
     override fun initialize(
         context: Context,
