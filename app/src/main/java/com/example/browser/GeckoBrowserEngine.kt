@@ -369,6 +369,7 @@ class GeckoBrowserEngine(
         session.setScrollDelegate(object : GeckoSession.ScrollDelegate {
             override fun onScrollChanged(session: GeckoSession, scrollX: Int, scrollY: Int) {
                 val previousY = lastScrollY.put(tabId, scrollY) ?: scrollY
+                postMain { listener.onPageScrollPosition(tabId, scrollY) }
                 val delta = scrollY - previousY
                 if (kotlin.math.abs(delta) >= 6) {
                     postMain { listener.onPageScroll(tabId, delta) }
