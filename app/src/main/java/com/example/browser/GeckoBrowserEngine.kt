@@ -330,7 +330,7 @@ class GeckoBrowserEngine(
         controller.list().accept(
             { extensions ->
                 installedExtensions.clear()
-                extensions.forEach { extension ->
+                (extensions ?: emptyList()).forEach { extension ->
                     installedExtensions[extension.id] = extension
                     postMain { extension.setDownloadDelegate(extensionDownloadDelegate) }
                     if (extension.id == MEDIA_RADAR_ID) {
@@ -419,6 +419,10 @@ class GeckoBrowserEngine(
                 val download = currentRuntime.webExtensionController.createDownload(
                     extensionDownloadIds.getAndIncrement()
                 )
+                if (download == null) {
+                    result.completeExceptionally(IllegalStateException("Could not create extension download"))
+                    return@postMain
+                }
                 val startedAt = System.currentTimeMillis()
                 val initialInfo = ExtensionDownloadInfo(
                     filename = fileName,
@@ -438,8 +442,16 @@ class GeckoBrowserEngine(
                             .fetch(request.request, request.downloadFlags)
                             .accept(
                                 { response ->
-                                    mediaScanScope.launch {
-                                        saveExtensionDownload(download, request, fileName, startedAt, response)
+                                    if (response == null) {
+                                        val failed = initialInfo.copy(
+                                            stateValue = WebExtension.Download.STATE_INTERRUPTED,
+                                            finishedAt = System.currentTimeMillis()
+                                        )
+                                        postMain { download.update(failed) }
+                                    } else {
+                                        mediaScanScope.launch {
+                                            saveExtensionDownload(download, request, fileName, startedAt, response)
+                                        }
                                     }
                                 },
                                 { error ->
@@ -505,7 +517,7 @@ class GeckoBrowserEngine(
                 destinationFile = File(directory, fileName)
                 FileOutputStream(destinationFile!!)
             }
-            response.body.use { input ->
+            (response.body ?: throw IOException("Download response had no body")).use { input ->
                 output.use { stream ->
                     val buffer = ByteArray(64 * 1024)
                     var lastPublished = 0L
