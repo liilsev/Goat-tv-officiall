@@ -1,5 +1,6 @@
 package com.example.browser
 
+import com.example.ui.designsystem.ColorTheme
 import android.content.Context
 import android.net.Uri
 import android.view.View
@@ -142,6 +143,11 @@ class BrowserViewModel(
 
     private val _bottomBarVisible = MutableStateFlow(true)
     val bottomBarVisible: StateFlow<Boolean> = _bottomBarVisible.asStateFlow()
+
+    val colorTheme: StateFlow<ColorTheme> = MutableStateFlow(ColorTheme.PURPLE).also { out ->
+        viewModelScope.launch { preferences.stateFlow.collect { out.value = it.colorTheme } }
+    }
+    fun setColorTheme(theme: ColorTheme) { viewModelScope.launch { preferences.setColorTheme(theme) } }
 
     val themeMode: StateFlow<ThemeMode> = MutableStateFlow(ThemeMode.DARK).also { out ->
         viewModelScope.launch {

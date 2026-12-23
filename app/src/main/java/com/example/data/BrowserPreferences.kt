@@ -1,5 +1,6 @@
 package com.example.data
 
+import com.example.ui.designsystem.ColorTheme
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -19,6 +20,7 @@ private val Context.goatPrefsStore: DataStore<Preferences> by preferencesDataSto
 
 data class BrowserPreferencesState(
     val themeMode: ThemeMode = ThemeMode.DARK,
+    val colorTheme: ColorTheme = ColorTheme.PURPLE,
     val searchEngine: SearchEngine = SearchEngine.GOAT_SEARCH,
     val trackingProtectionEnabled: Boolean = true,
     val javaScriptEnabled: Boolean = true,
@@ -51,6 +53,7 @@ class BrowserPreferences(private val context: Context) {
 
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val COLOR_THEME = stringPreferencesKey("color_theme")
         val SEARCH_ENGINE = stringPreferencesKey("search_engine")
         val TRACKING_PROTECTION = booleanPreferencesKey("tracking_protection")
         val JAVASCRIPT_ENABLED = booleanPreferencesKey("javascript_enabled")
@@ -86,6 +89,7 @@ class BrowserPreferences(private val context: Context) {
         val engine = SearchEngine.GOAT_SEARCH
         BrowserPreferencesState(
             themeMode = theme,
+            colorTheme = ColorTheme.entries.firstOrNull { it.name == prefs[Keys.COLOR_THEME] } ?: ColorTheme.PURPLE,
             searchEngine = engine,
             trackingProtectionEnabled = prefs[Keys.TRACKING_PROTECTION] ?: true,
             javaScriptEnabled = prefs[Keys.JAVASCRIPT_ENABLED] ?: true,
@@ -115,6 +119,7 @@ class BrowserPreferences(private val context: Context) {
         )
     }
 
+    suspend fun setColorTheme(theme: ColorTheme) = edit { it[Keys.COLOR_THEME] = theme.name }
     suspend fun setThemeMode(mode: ThemeMode) = edit { it[Keys.THEME_MODE] = mode.name }
     suspend fun setSearchEngine(@Suppress("UNUSED_PARAMETER") engine: SearchEngine) = edit { it[Keys.SEARCH_ENGINE] = SearchEngine.GOAT_SEARCH.id }
     suspend fun setTrackingProtection(enabled: Boolean) = edit { it[Keys.TRACKING_PROTECTION] = enabled }

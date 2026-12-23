@@ -3,6 +3,7 @@ package com.example.ui.designsystem
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.*
@@ -43,6 +44,9 @@ data class GlassPalette(
     val warning: Color,
     val error: Color,
     val blurRadius: Dp,
+    /** Degrees to rotate the wallpaper colors so it matches the accent. */
+    val wallpaperHue: Float = 0f,
+    val allowWallpaper: Boolean = true,
 )
 
 val DarkGlassPalette = GlassPalette(
@@ -124,3 +128,40 @@ enum class ThemeMode(val label: String) {
     LIGHT("Light"),
     SYSTEM("System")
 }
+
+/** Color styles; each works in both dark and light mode. */
+enum class ColorTheme(
+    val label: String,
+    val accent: Color,
+    val bright: Color,
+    val darkBase: Color,
+    val lightBase: Color,
+    val wallpaperHue: Float,
+) {
+    PURPLE("Purple", Color(0xFF8B5CF6), Color(0xFFB98CFF), Color(0xFF0A0812), Color(0xFFF7F4FC), 0f),
+    OCEAN("Ocean", Color(0xFF2563EB), Color(0xFF60A5FA), Color(0xFF060B16), Color(0xFFF2F6FD), -55f),
+    EMERALD("Emerald", Color(0xFF059669), Color(0xFF34D399), Color(0xFF05110D), Color(0xFFF1FAF6), -115f),
+    GOLD("Gold", Color(0xFFB45309), Color(0xFFFBBF24), Color(0xFF120D05), Color(0xFFFCF8EF), 135f),
+    CRIMSON("Crimson", Color(0xFFDC2626), Color(0xFFF87171), Color(0xFF130608), Color(0xFFFDF3F3), 95f),
+    ROSE("Rose", Color(0xFFDB2777), Color(0xFFF472B6), Color(0xFF12060D), Color(0xFFFDF2F8), 60f),
+    AMOLED("AMOLED", Color(0xFF8B5CF6), Color(0xFFB98CFF), Color.Black, Color.White, 0f),
+}
+
+fun GlassPalette.themed(theme: ColorTheme): GlassPalette {
+    if (theme == ColorTheme.PURPLE) return this
+    val main = if (isDark) theme.accent else lerp(theme.accent, Color.Black, 0.15f)
+    val highlight = if (isDark) theme.bright else theme.accent
+    return copy(
+        backgroundBase = if (isDark) theme.darkBase else theme.lightBase,
+        accent = main,
+        accentBright = highlight,
+        accentBorder = highlight.copy(alpha = 0.44f),
+        accentGlow = highlight.copy(alpha = if (isDark) 0.36f else 0.24f),
+        accentContainer = main.copy(alpha = if (isDark) 0.22f else 0.14f),
+        wallpaperHue = theme.wallpaperHue,
+        // AMOLED keeps pure black (or white) behind the glass.
+        allowWallpaper = theme != ColorTheme.AMOLED,
+    )
+}
+
+val LocalColorTheme = staticCompositionLocalOf { ColorTheme.PURPLE }

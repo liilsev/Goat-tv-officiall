@@ -1,5 +1,8 @@
 package com.example.ui.components
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import com.example.ui.designsystem.ColorTheme
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.PictureInPicture
 import androidx.compose.foundation.background
@@ -460,6 +463,8 @@ fun SettingsSheet(
     onOpenAppSettings: () -> Unit = {},
     onSendTestNotification: () -> Unit = {},
     onSetThemeMode: (ThemeMode) -> Unit,
+    colorTheme: ColorTheme = ColorTheme.PURPLE,
+    onSetColorTheme: (ColorTheme) -> Unit = {},
     onSetSearchEngine: (SearchEngine) -> Unit,
     onSetTrackingProtection: (Boolean) -> Unit,
     onSetBlockThirdPartyCookies: (Boolean) -> Unit,
@@ -510,6 +515,41 @@ fun SettingsSheet(
                                     },
                                     modifier = Modifier.weight(1f).testTag("theme_chip_${mode.name.lowercase()}")
                                 )
+                            }
+                        }
+                        Text("Theme style", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
+                        ColorTheme.entries.chunked(4).forEach { row ->
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                row.forEach { theme ->
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clickable { onSetColorTheme(theme) }
+                                            .padding(vertical = 4.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(40.dp)
+                                                .background(
+                                                    Brush.linearGradient(
+                                                        listOf(
+                                                            theme.bright,
+                                                            if (theme == ColorTheme.AMOLED) Color.Black else theme.accent
+                                                        )
+                                                    ),
+                                                    CircleShape
+                                                )
+                                                .border(
+                                                    width = if (theme == colorTheme) 3.dp else 1.dp,
+                                                    color = if (theme == colorTheme) palette.textPrimary else palette.hairlineBorder,
+                                                    shape = CircleShape
+                                                )
+                                        )
+                                        Text(theme.label, style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                                    }
+                                }
+                                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                     }

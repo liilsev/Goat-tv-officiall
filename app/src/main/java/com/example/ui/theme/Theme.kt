@@ -1,5 +1,8 @@
 package com.example.ui.theme
 
+import com.example.ui.designsystem.themed
+import com.example.ui.designsystem.LocalColorTheme
+import com.example.ui.designsystem.ColorTheme
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -55,6 +58,7 @@ private val GoatLightColorScheme = lightColorScheme(
 @Composable
 fun GoatBrowserTheme(
     themeMode: ThemeMode = ThemeMode.DARK,
+    colorTheme: ColorTheme = ColorTheme.PURPLE,
     content: @Composable () -> Unit
 ) {
     val useDark = when (themeMode) {
@@ -62,10 +66,17 @@ fun GoatBrowserTheme(
         ThemeMode.LIGHT -> false
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
-    val colorScheme = if (useDark) GoatDarkColorScheme else GoatLightColorScheme
-    val glassPalette = if (useDark) DarkGlassPalette else LightGlassPalette
+    val glassPalette = (if (useDark) DarkGlassPalette else LightGlassPalette).themed(colorTheme)
+    val colorScheme = (if (useDark) GoatDarkColorScheme else GoatLightColorScheme).copy(
+        primary = glassPalette.accent,
+        secondary = glassPalette.accentBright,
+        background = glassPalette.backgroundBase,
+    )
 
-    CompositionLocalProvider(LocalGlassPalette provides glassPalette) {
+    CompositionLocalProvider(
+        LocalGlassPalette provides glassPalette,
+        LocalColorTheme provides colorTheme
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = GoatTypography,

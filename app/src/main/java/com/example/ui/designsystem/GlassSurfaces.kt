@@ -1,5 +1,7 @@
 package com.example.ui.designsystem
 
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Density
@@ -253,7 +255,7 @@ fun LiquidGlassBackdrop(
             .background(palette.backgroundBase)
     ) {
       Box(modifier = Modifier.fillMaxSize().glassSource(state)) {
-        if (useWallpaper) {
+        if (useWallpaper && palette.allowWallpaper) {
             val imgModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && blurStrength > 0.dp) {
                 Modifier
                     .fillMaxSize()
@@ -271,6 +273,7 @@ fun LiquidGlassBackdrop(
                     palette.isDark -> 1f
                     else -> 1f
                 },
+                colorFilter = if (palette.wallpaperHue != 0f) hueRotation(palette.wallpaperHue) else null,
                 modifier = imgModifier
             )
         }
@@ -883,4 +886,23 @@ fun LiquidGlassToggleRow(
             )
         )
     }
+}
+
+private fun hueRotation(degrees: Float): ColorFilter {
+    val radians = Math.toRadians(degrees.toDouble())
+    val c = kotlin.math.cos(radians).toFloat()
+    val s = kotlin.math.sin(radians).toFloat()
+    val r = 0.213f
+    val g = 0.715f
+    val b = 0.072f
+    return ColorFilter.colorMatrix(
+        ColorMatrix(
+            floatArrayOf(
+                r + c * (1 - r) - s * r, g - c * g - s * g, b - c * b + s * (1 - b), 0f, 0f,
+                r - c * r + s * 0.143f, g + c * (1 - g) + s * 0.140f, b - c * b - s * 0.283f, 0f, 0f,
+                r - c * r - s * (1 - r), g - c * g + s * g, b + c * (1 - b) + s * b, 0f, 0f,
+                0f, 0f, 0f, 1f, 0f
+            )
+        )
+    )
 }

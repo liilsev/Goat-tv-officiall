@@ -1,5 +1,7 @@
 package com.example
 
+import com.example.ui.designsystem.themed
+import com.example.ui.designsystem.LocalColorTheme
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.ui.layout.layout
@@ -160,7 +162,8 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
-            GoatBrowserTheme(themeMode = themeMode) {
+            val colorTheme by viewModel.colorTheme.collectAsStateWithLifecycle()
+            GoatBrowserTheme(themeMode = themeMode, colorTheme = colorTheme) {
                 GoatBrowserRoot(viewModel = viewModel)
             }
         }
@@ -228,6 +231,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
     val shortcuts by viewModel.shortcuts.collectAsStateWithLifecycle()
     val downloads by viewModel.downloads.collectAsStateWithLifecycle()
     val palette = LocalGlassPalette.current
+    val colorTheme = LocalColorTheme.current
 
     val lifecycleOwner = LocalLifecycleOwner.current
     val activeTab = state.activeTab ?: BrowserTab()
@@ -258,8 +262,8 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
     val barColor = if (barAtTop) pageTopColor else pageBottomColor
     val barPalette = when {
         !showsWebPage || sampled == null -> palette
-        barColor.luminance() > 0.45f -> LightGlassPalette
-        else -> DarkGlassPalette
+        barColor.luminance() > 0.45f -> LightGlassPalette.themed(colorTheme)
+        else -> DarkGlassPalette.themed(colorTheme)
     }
 
     // Synchronize Android system bars with the colors of the page on screen.
@@ -859,6 +863,8 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                             }
                         },
                         onSetThemeMode = viewModel::setThemeMode,
+                        colorTheme = colorTheme,
+                        onSetColorTheme = viewModel::setColorTheme,
                         onSetSearchEngine = viewModel::setSearchEngine,
                         onSetTrackingProtection = viewModel::setTrackingProtection,
                         onSetBlockThirdPartyCookies = viewModel::setBlockThirdPartyCookies,
