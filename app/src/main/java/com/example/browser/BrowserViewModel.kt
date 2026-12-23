@@ -21,6 +21,7 @@ import com.example.media.DetectedMediaItem
 import com.example.media.DownloadManagerEngine
 import com.example.media.MediaCategory
 import com.example.media.MediaFormatHelper
+import com.example.media.YouTubeMediaParser
 import com.example.media.PageMediaScanner
 import com.example.telegram.ReelRelayParser
 import com.example.telegram.ReelRelayTelegramClient
@@ -651,6 +652,21 @@ class BrowserViewModel(
         }
         mgr.enqueueDownload(url, title, category, formatLabel, effectivePageUrl, convertSubtitleTo)
         showToast("Download started: $title")
+    }
+
+    fun downloadYouTube(url: String) {
+        val clean = url.trim()
+        if (!YouTubeMediaParser.isYouTubeUrl(clean)) {
+            showToast("Open a YouTube video first")
+            return
+        }
+        val manager = downloadEngine
+        if (manager == null) {
+            showToast("Download manager is not ready")
+            return
+        }
+        manager.enqueueYouTubeDownload(clean, pageUrl = clean)
+        showToast("YouTube download added")
     }
 
     fun downloadAllSubtitles(items: List<DetectedMediaItem>, convertTo: String?) {
