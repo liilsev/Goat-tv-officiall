@@ -589,7 +589,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                                             horizontal = true
                                             break
                                         }
-                                        if (dy > 76.dp.toPx() && !horizontal && webView?.canScrollVertically(-1) != true) {
+                                        if (dy > 140.dp.toPx() && !horizontal && webView?.canScrollVertically(-1) != true) {
                                             change.consume()
                                             pullRefreshing = true
                                             viewModel.reloadOrStop()
