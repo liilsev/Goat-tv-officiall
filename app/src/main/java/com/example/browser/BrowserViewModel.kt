@@ -41,6 +41,17 @@ import okhttp3.Request
 import org.json.JSONObject
 import kotlinx.coroutines.yield
 
+data class MozillaAddon(
+    val id: String,
+    val name: String,
+    val summary: String,
+    val version: String,
+    val iconUrl: String,
+    val installUrl: String,
+    val pageUrl: String,
+    val users: Int
+)
+
 data class Playback(
     val tabId: String,
     val playing: Boolean,
