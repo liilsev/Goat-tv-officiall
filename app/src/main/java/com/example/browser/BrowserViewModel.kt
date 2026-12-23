@@ -122,6 +122,21 @@ class BrowserViewModel(
     override fun onOpenInAppRequested(request: AppOpenRequest) { _appOpenRequest.value = request }
     fun dismissAppOpenRequest() { _appOpenRequest.value = null }
 
+    private val _pageElement = MutableStateFlow<PageElement?>(null)
+    val pageElement: StateFlow<PageElement?> = _pageElement.asStateFlow()
+
+    override fun onContextMenu(target: PageElement) { _pageElement.value = target }
+    fun dismissContextMenu() { _pageElement.value = null }
+
+    fun downloadPicture(target: PageElement) {
+        val url = target.imageUrl ?: return
+        val name = url.substringBefore('?').substringBefore('#').substringAfterLast('/')
+        val ext = name.substringAfterLast('.', "").uppercase()
+            .takeIf { it in setOf("JPG", "JPEG", "PNG", "WEBP", "GIF", "AVIF", "SVG") } ?: "JPG"
+        val title = name.substringBeforeLast('.').ifBlank { "picture" }.take(60)
+        downloadMedia(url, title, MediaCategory.OTHER, ext, pageUrl = target.pageUrl)
+    }
+
     fun setPipOnLeave(enabled: Boolean) { viewModelScope.launch { preferences.setPipOnLeave(enabled) } }
     fun setBackgroundPlay(enabled: Boolean) { viewModelScope.launch { preferences.setBackgroundPlay(enabled) } }
 

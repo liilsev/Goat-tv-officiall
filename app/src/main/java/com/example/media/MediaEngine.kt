@@ -347,6 +347,12 @@ object MediaFormatHelper {
     }
 
     fun mimeTypeForFormat(format: String): String = when (format.uppercase()) {
+        "JPG", "JPEG" -> "image/jpeg"
+        "PNG" -> "image/png"
+        "WEBP" -> "image/webp"
+        "GIF" -> "image/gif"
+        "AVIF" -> "image/avif"
+        "SVG" -> "image/svg+xml"
         "MP4", "M4V" -> "video/mp4"
         "MOV" -> "video/quicktime"
         "WEBM" -> "video/webm"

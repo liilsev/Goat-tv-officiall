@@ -24,6 +24,7 @@ interface SessionEventListener {
     fun onOpenInAppRequested(request: AppOpenRequest) {}
     fun onPlaybackInfo(tabId: String, info: MediaInfo) {}
     fun onPlaybackPosition(tabId: String, position: MediaPosition) {}
+    fun onContextMenu(target: PageElement) {}
     fun onInlinePlayerSync(state: InlinePlayerState) {}
     fun onInlinePlayerClosed() {}
     fun onSearchEngineRedirected(fromUrl: String, toUrl: String) {}
@@ -50,6 +51,15 @@ data class MediaInfo(
 data class MediaPosition(val durationMs: Long = 0L, val positionMs: Long = 0L, val speed: Float = 1f)
 
 enum class MediaCommand { PLAY, PAUSE, NEXT, PREVIOUS, SEEK, STOP }
+
+/** What the user long-pressed on a page. */
+data class PageElement(
+    val linkUrl: String?,
+    val imageUrl: String?,
+    val linkText: String,
+    val pageUrl: String,
+    val isPrivate: Boolean,
+)
 
 interface BrowserEngine {
     val isReady: Boolean

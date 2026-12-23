@@ -1,5 +1,6 @@
 package com.example.browser
 
+import org.mozilla.geckoview.BasicSelectionActionDelegate
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -494,6 +495,17 @@ class GeckoBrowserEngine(
                         postMain { listener.onMediaDetected(listOf(candidate)) }
                     }
                 }
+                // Goat Search marks its results to open a new window: keep them in this tab.
+                val currentHost = tabUrls[tabId]?.let { android.net.Uri.parse(it).host }.orEmpty()
+                if (request.target == GeckoSession.NavigationDelegate.TARGET_WINDOW_NEW &&
+                    request.hasUserGesture &&
+                    (currentHost == "goat-search.ai.studio" || currentHost.endsWith(".goat-search.ai.studio")) &&
+                    (uri.startsWith("https://") || uri.startsWith("http://"))
+                ) {
+                    postMain { session.loadUri(uri) }
+                    return GeckoResult.fromValue(AllowOrDeny.DENY)
+                }
+
                 // Only react to what the user did (typed or tapped), never to silent redirects by ads.
                 val userStarted = request.hasUserGesture || request.isDirectNavigation
                 val context = appContext
@@ -532,6 +544,22 @@ class GeckoBrowserEngine(
                 if (!title.isNullOrBlank()) {
                     postMain { listener.onTitleChange(tabId, title) }
                 }
+            }
+
+            override fun onContextMenu(
+                session: GeckoSession,
+                screenX: Int,
+                screenY: Int,
+                element: GeckoSession.ContentDelegate.ContextElement
+            ) {
+                val image = element.srcUri.takeIf {
+                    element.type == GeckoSession.ContentDelegate.ContextElement.TYPE_IMAGE
+                }
+                val link = element.linkUri
+                if (link == null && image == null) return
+                val text = element.textContent?.trim().orEmpty().ifBlank { element.title.orEmpty() }
+                val target = PageElement(link, image, text, tabUrls[tabId].orEmpty(), isPrivate)
+                postMain { listener.onContextMenu(target) }
             }
 
             override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) {
@@ -944,6 +972,19 @@ class GeckoBrowserEngine(
         attachedView = geckoView
         attachedTabId = tabId
         geckoView.setSession(targetSession)
+        // Long-press on text: selection handles with Copy, Select all and Share.
+        findActivity(geckoView.context)?.let {
+            targetSession.selectionActionDelegate = BasicSelectionActionDelegate(it)
+        }
+    }
+
+    private fun findActivity(context: Context): android.app.Activity? {
+        var current: Context? = context
+        while (current is android.content.ContextWrapper) {
+            if (current is android.app.Activity) return current
+            current = current.baseContext
+        }
+        return null
     }
 
     override fun clearBrowsingData() {

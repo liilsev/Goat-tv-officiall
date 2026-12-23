@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.ui.components.LinkMenu
 import com.example.ui.designsystem.DarkGlassPalette
 import com.example.ui.designsystem.LightGlassPalette
 import androidx.compose.foundation.layout.statusBars
@@ -216,6 +217,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
     val bottomBarVisible by viewModel.bottomBarVisible.collectAsStateWithLifecycle()
     val pipOnLeave by viewModel.pipOnLeave.collectAsStateWithLifecycle()
     val appOpenRequest by viewModel.appOpenRequest.collectAsStateWithLifecycle()
+    val pageElement by viewModel.pageElement.collectAsStateWithLifecycle()
     val backgroundPlay by viewModel.backgroundPlay.collectAsStateWithLifecycle()
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
     val history by viewModel.history.collectAsStateWithLifecycle()
@@ -410,6 +412,15 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
         animationSpec = snap(delayMillis = if (barHidden) 0 else 700),
         label = "page_bottom_inset"
     )
+
+    pageElement?.let { target ->
+        LinkMenu(
+            target = target,
+            onDismiss = viewModel::dismissContextMenu,
+            onOpenInNewTab = { viewModel.openNewTab(url = it, isPrivate = target.isPrivate) },
+            onDownloadPicture = { viewModel.downloadPicture(target) }
+        )
+    }
 
     appOpenRequest?.let { request ->
         AlertDialog(
