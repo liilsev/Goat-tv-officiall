@@ -1,12 +1,17 @@
 package com.example.browser
 
 import org.mozilla.geckoview.BasicSelectionActionDelegate
+import android.content.ContentValues
 import android.content.Context
 import android.os.Handler
+import android.os.Environment
 import android.os.HandlerThread
 import android.os.Looper
 import android.util.Log
 import android.view.View
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
 import com.example.media.DetectedMediaItem
 import com.example.media.MediaCategory
 import com.example.media.MediaFormatHelper
@@ -22,6 +27,7 @@ import org.mozilla.geckoview.ContentBlocking
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoRuntimeSettings
+import org.mozilla.geckoview.GeckoWebExecutor
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.GeckoView
@@ -32,6 +38,9 @@ import org.mozilla.geckoview.WebExtensionController
 import org.mozilla.geckoview.WebResponse
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 
 class GeckoBrowserEngine(
     private val listener: SessionEventListener,
@@ -53,6 +62,7 @@ class GeckoBrowserEngine(
     private var useAppVideoPlayer: Boolean = false
     private var mediaRadarPort: WebExtension.Port? = null
     private val extHits = AtomicInteger(0)
+    private val extensionDownloadIds = AtomicInteger((System.currentTimeMillis() % 1000000000L).toInt())
     private val mediaScanScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lastScrollY = ConcurrentHashMap<String, Int>()
 
@@ -322,6 +332,7 @@ class GeckoBrowserEngine(
                 installedExtensions.clear()
                 extensions.forEach { extension ->
                     installedExtensions[extension.id] = extension
+                    postMain { extension.setDownloadDelegate(extensionDownloadDelegate) }
                     if (extension.id == MEDIA_RADAR_ID) {
                         extension.setMessageDelegate(radarMessageDelegate, NATIVE_APP_ID)
                         sessions.values.forEach { session ->
@@ -379,6 +390,207 @@ class GeckoBrowserEngine(
             }
             return result
         }
+    }
+
+    private val extensionDownloadDelegate = object : WebExtension.DownloadDelegate {
+        override fun onDownload(
+            source: WebExtension,
+            request: WebExtension.DownloadRequest
+        ): GeckoResult<WebExtension.DownloadInitData> {
+            val result = GeckoResult<WebExtension.DownloadInitData>()
+            postMain {
+                val currentRuntime = runtime
+                val context = appContext
+                if (currentRuntime == null || context == null) {
+                    result.completeExceptionally(IllegalStateException("Browser runtime is not ready"))
+                    return@postMain
+                }
+                if ((request.downloadFlags and GeckoWebExecutor.FETCH_FLAGS_PRIVATE) != 0) {
+                    result.completeExceptionally(IllegalStateException("Downloads are disabled in private tabs"))
+                    return@postMain
+                }
+                val rawName = request.filename
+                    ?.replace('\\', '/')
+                    ?.substringAfterLast('/')
+                    ?.takeIf { it.isNotBlank() }
+                    ?: Uri.parse(request.request.uri).lastPathSegment
+                    ?: "download"
+                val fileName = rawName.replace(Regex("[\\\\/:*?\"<>|]"), "_").take(180)
+                val download = currentRuntime.webExtensionController.createDownload(
+                    extensionDownloadIds.getAndIncrement()
+                )
+                val startedAt = System.currentTimeMillis()
+                val initialInfo = ExtensionDownloadInfo(
+                    filename = fileName,
+                    mimeType = "application/octet-stream",
+                    startedAt = startedAt,
+                    receivedBytes = 0L,
+                    totalBytesValue = -1L,
+                    stateValue = WebExtension.Download.STATE_IN_PROGRESS,
+                    finishedAt = null,
+                    exists = false,
+                    referrerUrl = request.request.referrer.orEmpty()
+                )
+                result.complete(WebExtension.DownloadInitData(download, initialInfo))
+                mediaScanScope.launch {
+                    try {
+                        GeckoWebExecutor(currentRuntime)
+                            .fetch(request.request, request.downloadFlags)
+                            .accept(
+                                { response ->
+                                    mediaScanScope.launch {
+                                        saveExtensionDownload(download, request, fileName, startedAt, response)
+                                    }
+                                },
+                                { error ->
+                                    Log.e(TAG, "Extension download request failed", error)
+                                    val failed = initialInfo.copy(
+                                        stateValue = WebExtension.Download.STATE_INTERRUPTED,
+                                        finishedAt = System.currentTimeMillis()
+                                    )
+                                    postMain { download.update(failed) }
+                                }
+                            )
+                    } catch (error: Throwable) {
+                        Log.e(TAG, "Could not start extension download", error)
+                        val failed = initialInfo.copy(
+                            stateValue = WebExtension.Download.STATE_INTERRUPTED,
+                            finishedAt = System.currentTimeMillis()
+                        )
+                        postMain { download.update(failed) }
+                    }
+                }
+            }
+            return result
+        }
+    }
+
+    private suspend fun saveExtensionDownload(
+        download: WebExtension.Download,
+        request: WebExtension.DownloadRequest,
+        fileName: String,
+        startedAt: Long,
+        response: WebResponse
+    ) {
+        val context = appContext ?: return
+        var destinationUri: Uri? = null
+        var destinationFile: File? = null
+        var bytesWritten = 0L
+        var totalBytes = response.headers.entries
+            .firstOrNull { it.key.equals("Content-Length", true) }
+            ?.value?.toLongOrNull() ?: -1L
+        val mimeType = response.headers.entries
+            .firstOrNull { it.key.equals("Content-Type", true) }
+            ?.value?.substringBefore(';')
+            ?.takeIf { it.isNotBlank() }
+            ?: "application/octet-stream"
+        try {
+            if (response.statusCode !in 200..299) {
+                throw IOException("Download server returned HTTP " + response.statusCode)
+            }
+            val output = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                    put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Goat Browser")
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
+                }
+                destinationUri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    ?: throw IOException("Could not create Downloads file")
+                context.contentResolver.openOutputStream(destinationUri!!)
+                    ?: throw IOException("Could not open Downloads file")
+            } else {
+                val directory = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
+                if (!directory.exists()) directory.mkdirs()
+                destinationFile = File(directory, fileName)
+                FileOutputStream(destinationFile!!)
+            }
+            response.body.use { input ->
+                output.use { stream ->
+                    val buffer = ByteArray(64 * 1024)
+                    var lastPublished = 0L
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        stream.write(buffer, 0, count)
+                        bytesWritten += count
+                        if (bytesWritten - lastPublished >= 512 * 1024) {
+                            lastPublished = bytesWritten
+                            val progress = ExtensionDownloadInfo(
+                                filename = fileName,
+                                mimeType = mimeType,
+                                startedAt = startedAt,
+                                receivedBytes = bytesWritten,
+                                totalBytesValue = totalBytes,
+                                stateValue = WebExtension.Download.STATE_IN_PROGRESS,
+                                finishedAt = null,
+                                exists = false,
+                                referrerUrl = request.request.referrer.orEmpty()
+                            )
+                            postMain { download.update(progress) }
+                        }
+                    }
+                }
+            }
+            totalBytes = if (totalBytes > 0L) totalBytes else bytesWritten
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && destinationUri != null) {
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.IS_PENDING, 0)
+                }
+                context.contentResolver.update(destinationUri!!, values, null, null)
+            }
+            val completed = ExtensionDownloadInfo(
+                filename = fileName,
+                mimeType = mimeType,
+                startedAt = startedAt,
+                receivedBytes = bytesWritten,
+                totalBytesValue = totalBytes,
+                stateValue = WebExtension.Download.STATE_COMPLETE,
+                finishedAt = System.currentTimeMillis(),
+                exists = true,
+                referrerUrl = request.request.referrer.orEmpty()
+            )
+            postMain { download.update(completed) }
+        } catch (error: Throwable) {
+            Log.e(TAG, "Saving extension download failed", error)
+            destinationUri?.let { uri -> runCatching { context.contentResolver.delete(uri, null, null) } }
+            destinationFile?.let { file -> runCatching { file.delete() } }
+            val failed = ExtensionDownloadInfo(
+                filename = fileName,
+                mimeType = mimeType,
+                startedAt = startedAt,
+                receivedBytes = bytesWritten,
+                totalBytesValue = totalBytes,
+                stateValue = WebExtension.Download.STATE_INTERRUPTED,
+                finishedAt = System.currentTimeMillis(),
+                exists = false,
+                referrerUrl = request.request.referrer.orEmpty()
+            )
+            postMain { download.update(failed) }
+        }
+    }
+
+    private data class ExtensionDownloadInfo(
+        val filename: String,
+        val mimeType: String,
+        val startedAt: Long,
+        val receivedBytes: Long,
+        val totalBytesValue: Long,
+        val stateValue: Int,
+        val finishedAt: Long?,
+        val exists: Boolean,
+        val referrerUrl: String
+    ) : WebExtension.Download.Info {
+        override fun bytesReceived(): Long = receivedBytes
+        override fun filename(): String = filename
+        override fun fileSize(): Long = totalBytesValue
+        override fun mime(): String = mimeType
+        override fun referrer(): String = referrerUrl
+        override fun startTime(): Long = startedAt
+        override fun state(): Int = stateValue
+        override fun totalBytes(): Long = totalBytesValue
+        override fun endTime(): Long? = finishedAt
+        override fun fileExists(): Boolean = exists
     }
 
     private fun postExtensionsList() {
@@ -1010,7 +1222,10 @@ class GeckoBrowserEngine(
                     if (ext != null) {
                         installedExtensions[ext.id] = ext
                         postExtensionsList()
-                        postMain { onResult("Installed " + (ext.metaData.name ?: ext.id)) }
+                        postMain {
+                            ext.setDownloadDelegate(extensionDownloadDelegate)
+                            onResult("Installed " + (ext.metaData.name ?: ext.id))
+                        }
                     } else {
                         postMain { onResult("Install failed: GeckoView returned no extension") }
                     }
