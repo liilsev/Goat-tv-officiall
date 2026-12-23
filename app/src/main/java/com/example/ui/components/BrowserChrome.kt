@@ -132,7 +132,7 @@ fun FloatingGlassBottomToolbar(
         modifier = modifier
             .fillMaxWidth()
             .imePadding()
-            .padding(horizontal = 8.dp, vertical = 10.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
         AnimatedContent(
@@ -200,7 +200,7 @@ private fun CollapsedToolbarBubble(
 
     LiquidGlassPill(
         modifier = Modifier
-            .height(50.dp)
+            .height(40.dp)
             .testTag("toolbar_bubble"),
         elevated = true,
         accented = true,
@@ -430,7 +430,7 @@ private fun ExpandedBottomToolbarWithSearch(
     LiquidGlassPill(
         modifier = Modifier
             .fillMaxWidth()
-            .height(62.dp)
+            .height(52.dp)
             .pointerInput(tab.isHomePage) {
                 var dragSum = 0f
                 detectVerticalDragGestures(
@@ -460,7 +460,7 @@ private fun ExpandedBottomToolbarWithSearch(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(46.dp)
+                    .height(40.dp)
                     .clip(RoundedCornerShape(GlassShapes.Pill))
                     .background(palette.glassFillSubtle)
                     .border(

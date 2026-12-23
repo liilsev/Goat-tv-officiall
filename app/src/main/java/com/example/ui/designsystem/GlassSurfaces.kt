@@ -1,5 +1,10 @@
 package com.example.ui.designsystem
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.Size
 import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -151,16 +156,14 @@ fun InsideGlass(inside: Boolean, content: @Composable () -> Unit) {
 fun GlassDock(height: Dp, pageColor: Color, atTop: Boolean, modifier: Modifier = Modifier) {
     val palette = LocalGlassPalette.current
     val backdrop = LocalGlassBackdrop.current
-    val shape = if (atTop) {
-        RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
-    } else {
-        RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-    }
+    val corner = 24.dp
+    val shape = remember(atTop) { InwardCornerShape(corner, atTop) }
     var origin by remember { mutableStateOf(Offset.Zero) }
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(height)
+            // The curved corners stick out past the bar, over the edge of the page.
+            .height(height + corner)
             .clip(shape)
             .onGloballyPositioned { origin = it.positionInRoot() }
             .drawBehind {
@@ -169,7 +172,7 @@ fun GlassDock(height: Dp, pageColor: Color, atTop: Boolean, modifier: Modifier =
                     translate(
                         backdrop.origin.x - origin.x,
                         // Sample the page edge next to the panel: below it at the top, above it at the bottom.
-                        backdrop.origin.y - origin.y + (size.height - 12.dp.toPx()) * if (atTop) -1 else 1
+                        backdrop.origin.y - origin.y + (size.height - corner.toPx()) * if (atTop) -1 else 1
                     ) {
                         drawLayer(layer)
                     }
@@ -191,6 +194,26 @@ fun GlassDock(height: Dp, pageColor: Color, atTop: Boolean, modifier: Modifier =
                 shape
             )
     )
+}
+
+/** A panel whose page-facing corners curve inward, so the website looks rounded. */
+private class InwardCornerShape(private val corner: Dp, private val atTop: Boolean) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val r = with(density) { corner.toPx() }
+        val w = size.width
+        // Drawn for a bottom bar, then mirrored vertically for a top bar.
+        fun y(value: Float) = if (atTop) size.height - value else value
+        val path = Path().apply {
+            moveTo(0f, y(0f))
+            cubicTo(0f, y(r * 0.55f), r * 0.45f, y(r), r, y(r))
+            lineTo(w - r, y(r))
+            cubicTo(w - r * 0.45f, y(r), w, y(r * 0.55f), w, y(0f))
+            lineTo(w, y(size.height))
+            lineTo(0f, y(size.height))
+            close()
+        }
+        return Outline.Generic(path)
+    }
 }
 
 /** True for surfaces nested in a sheet or card, which only need a faint clear tint. */
