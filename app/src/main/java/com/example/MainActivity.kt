@@ -1,5 +1,7 @@
 package com.example
 
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.ui.layout.layout
 import com.example.ui.components.LinkMenu
 import com.example.ui.designsystem.DarkGlassPalette
 import com.example.ui.designsystem.LightGlassPalette
@@ -263,8 +265,9 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
     SideEffect {
         val activity = context as? Activity
         activity?.window?.let { window ->
-            window.statusBarColor = pageTopColor.toArgb()
-            window.navigationBarColor = pageBottomColor.toArgb()
+            // Home: transparent, so the wallpaper shows through.
+            window.statusBarColor = if (showsWebPage) pageTopColor.toArgb() else android.graphics.Color.TRANSPARENT
+            window.navigationBarColor = if (showsWebPage) pageBottomColor.toArgb() else android.graphics.Color.TRANSPARENT
             window.isNavigationBarContrastEnforced = false
             window.isStatusBarContrastEnforced = false
             WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -471,6 +474,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
     val pageBlur by animateDpAsState(if (menuOpen) 24.dp else 0.dp, label = "page_blur")
 
     val statusInsets = WindowInsets.statusBars
+    val navigationInsets = WindowInsets.navigationBars
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -481,8 +485,9 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
             }
             .statusBarsPadding()
             .navigationBarsPadding()
-            // A top bar sliding away must not cross the status bar.
-            .clipToBounds()
+            // A top bar sliding away must not cross the status bar. The home wallpaper
+            // is allowed to reach behind the system bars.
+            .then(if (showsWebPage) Modifier.clipToBounds() else Modifier)
     ) {
         // The page itself: blurred behind an open menu, and sampled by the bottom bar.
         Box(
@@ -490,7 +495,10 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                 .fillMaxSize()
                 .then(
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && pageBlur > 0.dp) {
-                        Modifier.blur(pageBlur, BlurredEdgeTreatment.Rectangle)
+                        Modifier.blur(
+                            pageBlur,
+                            if (showsWebPage) BlurredEdgeTreatment.Rectangle else BlurredEdgeTreatment.Unbounded
+                        )
                     } else {
                         Modifier
                     }
@@ -500,9 +508,21 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
             if (activeTab.isHomePage || !state.engineReady) {
                 LiquidGlassBackdrop(
                     isPrivate = activeTab.isPrivate,
-                    useWallpaper = state.useWallpaperOnHome
+                    useWallpaper = state.useWallpaperOnHome,
+                    // Grow past the safe area so the wallpaper fills the status and navigation bars.
+                    modifier = Modifier.layout { measurable, constraints ->
+                        val top = statusInsets.getTop(this)
+                        val bottom = navigationInsets.getBottom(this)
+                        val height = constraints.maxHeight + top + bottom
+                        val page = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+                        layout(constraints.maxWidth, constraints.maxHeight) { page.place(0, -top) }
+                    }
                 ) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                    Box(
+                        // The home content itself stays clear of the system bars.
+                        modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
                         BrowserHomeScreen(
                             isPrivate = activeTab.isPrivate,
                             searchEngine = state.searchEngine,
