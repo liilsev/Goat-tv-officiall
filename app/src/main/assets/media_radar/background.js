@@ -198,7 +198,7 @@
     }).catch(() => {});
   }
 
-  function notifyTabLatestMedia(tabId, item) {
+  function notifyTabLatestMedia(tabId, item, frameId) {
     if (tabId == null || tabId < 0 || !item || !item.url) return;
     if (item.category !== "STREAM" && item.category !== "VIDEO") return;
     if (item.category === "VIDEO" && item.sizeBytes > 0 && item.sizeBytes < MIN_VIDEO_BYTES) return;
@@ -213,7 +213,7 @@
         browser.tabs.sendMessage(tabId, {
           type: "LATEST_TAB_MEDIA",
           item: item
-        }).catch(() => {});
+        }, Number.isInteger(frameId) ? { frameId } : {}).catch(() => {});
       }
     }
   }
@@ -442,7 +442,7 @@
       if (item.category === "VIDEO" && sz > 0 && sz < MIN_VIDEO_BYTES) continue;
       if (item.category === "AUDIO" && sz > 0 && sz < MIN_AUDIO_BYTES) continue;
       if (item.category === "STREAM" || (item.category === "VIDEO" && sz >= MIN_VIDEO_BYTES)) {
-        notifyTabLatestMedia(tabId, item);
+        notifyTabLatestMedia(tabId, item, sender && sender.frameId);
       }
       if (isNewOrUpdated(cacheKey, sz)) {
         filtered.push(item);
@@ -477,7 +477,7 @@
             const ytEntry = buildYouTubeEntry(url, contentType, details, finalSize);
             if (!ytEntry) return;
             const pageUrl = resolveTabPageUrl(details);
-            notifyTabLatestMedia(details.tabId, ytEntry);
+            notifyTabLatestMedia(details.tabId, ytEntry, details.frameId);
             emitItems(pageUrl, ytEntry.title, [ytEntry]);
             return;
           }
@@ -512,7 +512,7 @@
             language: "",
             label: ""
           };
-          notifyTabLatestMedia(details.tabId, entry);
+          notifyTabLatestMedia(details.tabId, entry, details.frameId);
           emitItems(pageUrl, title, [entry]);
         } catch (_) {}
       },
@@ -537,7 +537,7 @@
               const ytEntry = buildYouTubeEntry(url, meta.mime, details, meta.clen);
               if (ytEntry) {
                 const pageUrl = resolveTabPageUrl(details);
-                notifyTabLatestMedia(details.tabId, ytEntry);
+                notifyTabLatestMedia(details.tabId, ytEntry, details.frameId);
                 emitItems(pageUrl, ytEntry.title, [ytEntry]);
               }
             }
@@ -567,7 +567,7 @@
             language: "",
             label: ""
           };
-          notifyTabLatestMedia(details.tabId, entry);
+          notifyTabLatestMedia(details.tabId, entry, details.frameId);
           emitItems(pageUrl, title, [entry]);
         } catch (_) {}
       },
