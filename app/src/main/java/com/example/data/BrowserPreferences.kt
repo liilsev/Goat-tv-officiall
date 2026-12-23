@@ -51,6 +51,7 @@ data class BrowserPreferencesState(
     val barAtTop: Boolean = false,
     val pipOnLeave: Boolean = false,
     val backgroundPlay: Boolean = false,
+    val fixedAddressBar: Boolean = true,
 )
 
 class BrowserPreferences(private val context: Context) {
@@ -86,6 +87,7 @@ class BrowserPreferences(private val context: Context) {
         val BAR_AT_TOP = booleanPreferencesKey("bar_at_top")
         val PIP_ON_LEAVE = booleanPreferencesKey("pip_on_leave")
         val BACKGROUND_PLAY = booleanPreferencesKey("background_play")
+        val FIXED_ADDRESS_BAR = booleanPreferencesKey("fixed_address_bar")
     }
 
     val stateFlow: Flow<BrowserPreferencesState> = context.goatPrefsStore.data.map { prefs ->
@@ -124,6 +126,7 @@ class BrowserPreferences(private val context: Context) {
             barAtTop = prefs[Keys.BAR_AT_TOP] ?: false,
             pipOnLeave = prefs[Keys.PIP_ON_LEAVE] ?: false,
             backgroundPlay = prefs[Keys.BACKGROUND_PLAY] ?: false,
+            fixedAddressBar = prefs[Keys.FIXED_ADDRESS_BAR] ?: true,
         )
     }
 
@@ -145,6 +148,7 @@ class BrowserPreferences(private val context: Context) {
     suspend fun setBarAtTop(enabled: Boolean) = edit { it[Keys.BAR_AT_TOP] = enabled }
     suspend fun setPipOnLeave(enabled: Boolean) = edit { it[Keys.PIP_ON_LEAVE] = enabled }
     suspend fun setBackgroundPlay(enabled: Boolean) = edit { it[Keys.BACKGROUND_PLAY] = enabled }
+    suspend fun setFixedAddressBar(enabled: Boolean) = edit { it[Keys.FIXED_ADDRESS_BAR] = enabled }
     suspend fun setDefaultVideoQuality(value: String) = edit { it[Keys.DEFAULT_VIDEO_QUALITY] = value }
     suspend fun setDefaultAudioFormat(value: String) = edit { it[Keys.DEFAULT_AUDIO_FORMAT] = value }
     suspend fun setDefaultSubtitleFormat(value: String) = edit { it[Keys.DEFAULT_SUB_FORMAT] = value }
