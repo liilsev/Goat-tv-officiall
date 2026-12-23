@@ -577,7 +577,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                                 val pageView = viewModel.createRenderView(ctx) ?: android.view.View(ctx)
                                 webView = pageView
                                 swipeRefreshLayout = this
-                                addView(pageView, SwipeRefreshLayout.LayoutParams(
+                                addView(pageView, android.view.ViewGroup.LayoutParams(
                                     android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                                     android.view.ViewGroup.LayoutParams.MATCH_PARENT
                                 ))
