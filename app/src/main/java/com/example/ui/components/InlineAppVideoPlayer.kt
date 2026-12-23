@@ -82,6 +82,11 @@ private object InlinePlayerSession {
     private var cachedPlayer: androidx.media3.exoplayer.ExoPlayer? = null
     var resumeOnAttach: Boolean = false
 
+    fun stop() {
+        resumeOnAttach = false
+        cachedPlayer?.pause()
+    }
+
     fun obtain(
         context: Context,
         key: String,
@@ -90,7 +95,7 @@ private object InlinePlayerSession {
         if (cacheKey != key || cachedPlayer == null) {
             val previous = cachedPlayer
             val position = previous?.currentPosition ?: 0L
-            val shouldResume = previous?.playWhenReady ?: resumeOnAttach
+            val shouldResume = previous?.playWhenReady ?: true
             previous?.release()
             cachedPlayer = create().also { player ->
                 if (position > 0L) player.seekTo(position)
@@ -123,8 +128,8 @@ fun InlineAppVideoPlayer(
     val density = LocalDensity.current
     val accent = if (isPrivate) palette.privateAccent else palette.accentBright
 
-    val widthPx = (state.widthRatio * containerSize.width).roundToInt().coerceIn(180, containerSize.width)
-    val heightPx = (state.heightRatio * containerSize.height).roundToInt().coerceIn(120, containerSize.height)
+    val widthPx = (state.widthRatio * containerSize.width).roundToInt().coerceIn(minOf(180, containerSize.width), containerSize.width)
+    val heightPx = (state.heightRatio * containerSize.height).roundToInt().coerceIn(minOf(120, containerSize.height), containerSize.height)
     val offsetX = (state.leftRatio * containerSize.width).roundToInt().coerceIn(0, (containerSize.width - widthPx).coerceAtLeast(0))
     val offsetY = (state.topRatio * containerSize.height).roundToInt().coerceIn(0, (containerSize.height - heightPx).coerceAtLeast(0))
 
@@ -391,7 +396,7 @@ fun InlineAppVideoPlayer(
                         LiquidGlassIconButton(
                             icon = Icons.Rounded.Close,
                             contentDescription = "Switch back to site player",
-                            onClick = onRestoreSitePlayer,
+                            onClick = { InlinePlayerSession.stop(); onRestoreSitePlayer() },
                             iconSize = 16.dp,
                             showSurface = false
                         )
