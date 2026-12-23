@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -137,8 +138,10 @@ fun FloatingGlassBottomToolbar(
         AnimatedContent(
             targetState = mode,
             transitionSpec = {
-                (fadeIn() + scaleIn(initialScale = 0.88f) + slideInVertically { it / 4 }) togetherWith
-                    (fadeOut() + scaleOut(targetScale = 0.88f) + slideOutVertically { it / 4 })
+                (fadeIn(tween(450, delayMillis = 90)) + scaleIn(tween(450), initialScale = 0.92f) +
+                    slideInVertically(tween(450)) { it / 5 }) togetherWith
+                    (fadeOut(tween(300)) + scaleOut(tween(450), targetScale = 0.92f) +
+                        slideOutVertically(tween(450)) { it / 5 })
             },
             label = "bottom_bar_mode"
         ) { targetMode ->

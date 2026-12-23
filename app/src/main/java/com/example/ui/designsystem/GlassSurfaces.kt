@@ -137,6 +137,50 @@ fun OverBlurredPage(content: @Composable () -> Unit) {
     )
 }
 
+/** Lets a control sitting on a glass panel use the light nested tint. */
+@Composable
+fun InsideGlass(inside: Boolean, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalInsideGlass provides inside, content = content)
+}
+
+/**
+ * Frosted panel with rounded top corners behind the bottom bar. The page ends where the panel
+ * begins, so it shows the page's lower edge shifted down and blurred, over a light tint.
+ */
+@Composable
+fun GlassDock(height: Dp, modifier: Modifier = Modifier) {
+    val palette = LocalGlassPalette.current
+    val backdrop = LocalGlassBackdrop.current
+    val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(shape)
+            .onGloballyPositioned { origin = it.positionInRoot() }
+            .drawBehind {
+                drawRect(palette.backgroundBase)
+                backdrop?.layer?.let { layer ->
+                    translate(
+                        backdrop.origin.x - origin.x,
+                        backdrop.origin.y - origin.y + size.height - 12.dp.toPx()
+                    ) {
+                        drawLayer(layer)
+                    }
+                }
+                drawRect(if (palette.isDark) Color.Black.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.45f))
+                drawRect(
+                    Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.14f), Color.Transparent),
+                        endY = size.height * 0.6f
+                    )
+                )
+            }
+            .border(1.dp, Brush.verticalGradient(listOf(palette.specularTopLeft, Color.Transparent)), shape)
+    )
+}
+
 /** True for surfaces nested in a sheet or card, which only need a faint clear tint. */
 private val LocalInsideGlass = compositionLocalOf { false }
 

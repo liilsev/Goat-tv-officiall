@@ -1,5 +1,10 @@
 package com.example
 
+import com.example.ui.designsystem.InsideGlass
+import com.example.ui.designsystem.GlassDock
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import com.example.ui.designsystem.OverBlurredPage
 import com.example.ui.designsystem.glassSource
 import androidx.compose.ui.draw.BlurredEdgeTreatment
@@ -160,7 +165,13 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
 
     val activeTab = state.activeTab ?: BrowserTab()
     val toolbarScrollOffset by animateDpAsState(
-        targetValue = if (bottomBarVisible || state.isAddressBarEditing || activeTab.isHomePage) 0.dp else 120.dp,
+        targetValue = if (bottomBarVisible || state.isAddressBarEditing || activeTab.isHomePage) 0.dp else 140.dp,
+        // Slow, eased slide with a short pause before hiding.
+        animationSpec = if (bottomBarVisible) {
+            tween(durationMillis = 420, easing = FastOutSlowInEasing)
+        } else {
+            tween(durationMillis = 650, delayMillis = 200, easing = FastOutSlowInEasing)
+        },
         label = "toolbar_scroll_visibility"
     )
     val isBookmarked = remember(bookmarks, activeTab.url) { bookmarks.any { it.url == activeTab.url } }
@@ -280,10 +291,19 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
             isToolbarCollapsed = false
         } else if (!activeTab.isLoading) {
             isToolbarCollapsed = false
-            delay(4500L)
+            delay(8000L)
             isToolbarCollapsed = true
         }
     }
+
+    val barHidden = !bottomBarVisible && !state.isAddressBarEditing
+    val dockHeight = ((if (isToolbarCollapsed) 70 else 82) + bottomBarOffsetDp).dp
+    // The page reaches 12dp under the dock so its rounded top corners sit over the website.
+    val pageBottomInset by animateDpAsState(
+        targetValue = if (state.isFullScreen || barHidden) 0.dp else dockHeight - 12.dp,
+        animationSpec = snap(delayMillis = if (barHidden) 200 else 420),
+        label = "page_bottom_inset"
+    )
 
     LaunchedEffect(state.toastMessage) {
         if (state.toastMessage != null) {
@@ -346,16 +366,8 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                     modifier = Modifier
                         .fillMaxSize()
                         .background(palette.backgroundBase)
-                        // End the page above the floating bar so it never covers site buttons.
-                        .padding(
-                            bottom = when {
-                                state.isFullScreen -> 0.dp
-                                // Scrolled out of view: give the page the full height.
-                                !bottomBarVisible && !state.isAddressBarEditing -> 0.dp
-                                isToolbarCollapsed -> (70 + bottomBarOffsetDp).dp
-                                else -> (82 + bottomBarOffsetDp).dp
-                            }
-                        )
+                        // End the page at the glass dock so site buttons stay tappable.
+                        .padding(bottom = pageBottomInset)
                         .clipToBounds()
                         .onSizeChanged { browserViewportSize = it }
                 ) {
@@ -413,6 +425,15 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         .padding(top = 8.dp)
                 )
 
+                val webPage = !activeTab.isHomePage && state.engineReady
+                if (webPage && !state.isAddressBarEditing) {
+                    GlassDock(
+                        height = dockHeight,
+                        modifier = Modifier.align(Alignment.BottomCenter).offset(y = toolbarScrollOffset)
+                    )
+                }
+
+                InsideGlass(webPage && !state.isAddressBarEditing) {
                 FloatingGlassBottomToolbar(
                     tab = activeTab,
                     tabCount = state.activeTabCountInMode,
@@ -467,6 +488,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                     },
                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomBarOffsetDp.dp).offset(y = toolbarScrollOffset)
                 )
+                }
             }
         }
 
