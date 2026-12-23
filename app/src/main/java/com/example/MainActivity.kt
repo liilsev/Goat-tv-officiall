@@ -556,6 +556,8 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(statusInsets.asPaddingValues())
+                            // Reserve space for the fixed top toolbar so it never covers the home logo.
+                            .padding(top = if (barAtTop) dockHeight + 8.dp else 0.dp)
                             .padding(navigationInsets.asPaddingValues()),
                         contentAlignment = Alignment.TopCenter
                     ) {
