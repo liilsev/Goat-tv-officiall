@@ -89,6 +89,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.awaitEachGesture
+import androidx.compose.ui.input.pointer.awaitFirstDown
+import androidx.compose.ui.input.pointer.awaitPointerEvent
+import androidx.compose.ui.input.pointer.consume
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.rotate
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.onSizeChanged
@@ -304,6 +316,13 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
     var isToolbarCollapsed by remember { mutableStateOf(false) }
     var toolbarInteractionNonce by remember { mutableIntStateOf(0) }
     var browserViewportSize by remember { mutableStateOf(IntSize.Zero) }
+    var pullRefreshing by remember(activeTab.id) { mutableStateOf(false) }
+    LaunchedEffect(pullRefreshing, activeTab.id) {
+        if (pullRefreshing) {
+            delay(1100L)
+            pullRefreshing = false
+        }
+    }
     var permissionsRevision by remember { mutableIntStateOf(0) }
     var pendingPermissionCallback by remember { mutableStateOf<((Boolean) -> Unit)?>(null) }
     var pendingFileCallback by remember { mutableStateOf<((List<Uri>?) -> Unit)?>(null) }
@@ -558,12 +577,68 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         )
                         .clipToBounds()
                         .onSizeChanged { browserViewportSize = it }
+                        .pointerInput(activeTab.id, activeTab.isLoading, state.isFullScreen, state.overlay) {
+                            if (!activeTab.isLoading && !state.isFullScreen && state.overlay == BrowserOverlay.NONE) {
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                    var horizontal = false
+                                    while (true) {
+                                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                                        val change = event.changes.firstOrNull() ?: break
+                                        val dx = change.position.x - down.position.x
+                                        val dy = change.position.y - down.position.y
+                                        if (kotlin.math.abs(dx) > 18.dp.toPx() && kotlin.math.abs(dx) > kotlin.math.abs(dy)) {
+                                            horizontal = true
+                                            break
+                                        }
+                                        if (dy > 76.dp.toPx() && !horizontal && webView?.canScrollVertically(-1) != true) {
+                                            change.consume()
+                                            pullRefreshing = true
+                                            viewModel.reloadOrStop()
+                                            break
+                                        }
+                                        if (!change.pressed) break
+                                    }
+                                }
+                            }
+                        }
                 ) {
                     AndroidView(
                         factory = { ctx -> (viewModel.createRenderView(ctx) ?: android.view.View(ctx)).also { webView = it } },
                         update = { view -> viewModel.attachActiveTabToView(view) },
                         modifier = Modifier.fillMaxSize()
                     )
+                    if (pullRefreshing) {
+                        val goatMotion = rememberInfiniteTransition(label = "goat_refresh")
+                        val goatTravel by goatMotion.animateFloat(
+                            initialValue = -22f,
+                            targetValue = 22f,
+                            animationSpec = infiniteRepeatable(
+                                animation = tween(durationMillis = 520, easing = FastOutSlowInEasing),
+                                repeatMode = RepeatMode.Reverse
+                            ),
+                            label = "goat_running"
+                        )
+                        val goatBounce by goatMotion.animateFloat(
+                            initialValue = -7f,
+                            targetValue = 7f,
+                            animationSpec = infiniteRepeatable(
+                                animation = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+                                repeatMode = RepeatMode.Reverse
+                            ),
+                            label = "goat_bounce"
+                        )
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = 12.dp)
+                                .offset(x = goatTravel.dp)
+                                .rotate(goatBounce),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("🐐", fontSize = 21.sp)
+                        }
+                    }
                     val inlineState = state.inlinePlayer
                     if (state.useAppVideoPlayer &&
                         inlineState != null &&
