@@ -232,8 +232,10 @@ fun InlineAppVideoPlayer(
         val lifecycleObserver = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> {
-                    resumeAfterLifecycle = exoPlayer.playWhenReady
-                    InlinePlayerSession.resumeOnAttach = resumeAfterLifecycle
+                    if (exoPlayer.playWhenReady) {
+                        resumeAfterLifecycle = true
+                        InlinePlayerSession.resumeOnAttach = true
+                    }
                     exoPlayer.pause()
                 }
                 Lifecycle.Event.ON_START -> {
