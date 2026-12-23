@@ -50,6 +50,9 @@ import com.example.ui.designsystem.LiquidGlassIconButton
 import com.example.ui.designsystem.LiquidGlassSheetContainer
 import com.example.ui.designsystem.LocalGlassPalette
 
+private const val YOUTUBE_DOWNLOADER_XPI_URL =
+    "https://addons.mozilla.org/firefox/downloads/file/4675349/youtube_downloader_fast_free-1.2.xpi"
+
 @Composable
 fun ExtensionsSheet(
     extensions: List<ExtensionEntry>,
@@ -123,6 +126,18 @@ fun ExtensionsSheet(
                             Text("Install")
                         }
                     }
+                    Button(
+                        onClick = { onInstallFromUrl(YOUTUBE_DOWNLOADER_XPI_URL) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = palette.accent)
+                    ) {
+                        Text("Install YouTube Downloader (Mozilla)")
+                    }
+                    Text(
+                        text = "Official signed Mozilla add-on package • version 1.2. Review the requested permissions before installation.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textSecondary
+                    )
                 }
             }
 
