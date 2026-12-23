@@ -166,8 +166,9 @@ class MainActivity : ComponentActivity() {
 
     /** Picture-in-picture only makes sense for a video that fills the screen. */
     private fun canEnterPip() = viewModel.pipOnLeave.value &&
-        viewModel.playback.value?.playing == true &&
-        viewModel.uiState.value.isFullScreen
+        viewModel.uiState.value.isFullScreen &&
+        // Some players never report "playing", so only a reported pause blocks it.
+        viewModel.playback.value?.playing != false
 
     private fun pipParams(autoEnter: Boolean) = PictureInPictureParams.Builder()
         .setAspectRatio(Rational(16, 9))
@@ -176,7 +177,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && canEnterPip()) {
+        // Also on Android 12+, where some phones ignore the auto-enter flag.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && canEnterPip() && !isInPictureInPictureMode) {
             runCatching { enterPictureInPictureMode(pipParams(false)) }
         }
     }
@@ -835,7 +837,13 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         onSetBarAtTop = viewModel::setBarAtTop,
                         pipOnLeave = pipOnLeave,
                         backgroundPlay = backgroundPlay,
-                        onSetPipOnLeave = viewModel::setPipOnLeave,
+                        onSetPipOnLeave = { enabled ->
+                            viewModel.setPipOnLeave(enabled)
+                            if (enabled && !isPipAllowed(context)) {
+                                viewModel.showToast("Allow Picture-in-Picture for this app")
+                                openPipSettings(context)
+                            }
+                        },
                         onSetBackgroundPlay = viewModel::setBackgroundPlay,
                         onSetDefaultVideoQuality = viewModel::setDefaultVideoQuality,
                         onSetDefaultSubtitleFormat = viewModel::setDefaultSubtitleFormat,
@@ -912,6 +920,28 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
             }
         }
     }
+}
+
+/** Picture-in-picture has no permission popup; the user can only switch it in system settings. */
+private fun isPipAllowed(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
+    val ops = context.getSystemService(Context.APP_OPS_SERVICE) as? android.app.AppOpsManager ?: return true
+    @Suppress("DEPRECATION")
+    val mode = ops.checkOpNoThrow(
+        android.app.AppOpsManager.OPSTR_PICTURE_IN_PICTURE,
+        android.os.Process.myUid(),
+        context.packageName
+    )
+    return mode == android.app.AppOpsManager.MODE_ALLOWED
+}
+
+private fun openPipSettings(context: Context) {
+    runCatching {
+        context.startActivity(
+            Intent("android.settings.PICTURE_IN_PICTURE_SETTINGS", Uri.parse("package:${context.packageName}"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    }.onFailure { BrowserPermissions.openAppPermissionSettings(context) }
 }
 
 private fun copyTextToClipboard(context: Context, text: String) {
