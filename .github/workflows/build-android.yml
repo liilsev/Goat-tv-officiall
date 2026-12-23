@@ -1,5 +1,6 @@
 name: Build Goat Android APK
 # Refresh branch build trigger
+# Rebuild after pointer import correction
 
 on:
   push:
