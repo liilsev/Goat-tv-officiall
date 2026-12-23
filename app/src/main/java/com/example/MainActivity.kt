@@ -230,7 +230,9 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
     var webView by remember { mutableStateOf<android.view.View?>(null) }
     var sampled by remember(activeTab.id) { mutableStateOf<PageColors?>(null) }
     val showsWebPage = !activeTab.isHomePage && state.engineReady
-    LaunchedEffect(activeTab.id, showsWebPage, webView) {
+    LaunchedEffect(activeTab.id, showsWebPage, webView, bottomBarVisible) {
+        // The page resizes when the bar hides or returns; its new area is black until repainted.
+        if (sampled != null) delay(1200L)
         while (showsWebPage) {
             delay(400L)
             // Nothing to repaint while the app is in the background.
@@ -275,7 +277,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
         animationSpec = if (bottomBarVisible) {
             tween(durationMillis = 420, easing = FastOutSlowInEasing)
         } else {
-            tween(durationMillis = 650, delayMillis = 200, easing = FastOutSlowInEasing)
+            tween(durationMillis = 650, delayMillis = 450, easing = FastOutSlowInEasing)
         },
         label = "toolbar_scroll_visibility"
     )
@@ -405,7 +407,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
     // The page reaches 12dp under the dock so its rounded top corners sit over the website.
     val pageBottomInset by animateDpAsState(
         targetValue = if (state.isFullScreen || barHidden) 0.dp else dockHeight - 12.dp,
-        animationSpec = snap(delayMillis = if (barHidden) 200 else 420),
+        animationSpec = snap(delayMillis = if (barHidden) 0 else 420),
         label = "page_bottom_inset"
     )
 
