@@ -66,8 +66,8 @@ class GeckoBrowserEngine(
             }
             port.setDelegate(object : WebExtension.PortDelegate {
                 override fun onPortMessage(message: Any, port: WebExtension.Port) {
-                    if (!mediaRadarEnabled) return
                     val json = parseJsonPayload(message) ?: return
+                    if (!mediaRadarEnabled && json.optString("type") == "MEDIA_DETECTED") return
                     handleMediaRadarMessage(json, null)
                 }
 
@@ -86,8 +86,8 @@ class GeckoBrowserEngine(
             message: Any,
             sender: WebExtension.MessageSender
         ): GeckoResult<Any>? {
-            if (!mediaRadarEnabled) return null
             val json = parseJsonPayload(message) ?: return null
+            if (!mediaRadarEnabled && json.optString("type") == "MEDIA_DETECTED") return null
             handleMediaRadarMessage(json, sender.session)
             return null
         }
@@ -889,11 +889,12 @@ class GeckoBrowserEngine(
 
     override fun setMediaRadarEnabled(enabled: Boolean) {
         mediaRadarEnabled = enabled
-        setExtensionEnabled(MEDIA_RADAR_ID, enabled)
+        setExtensionEnabled(MEDIA_RADAR_ID, enabled || useAppVideoPlayer)
     }
 
     override fun setUseAppVideoPlayer(enabled: Boolean) {
         useAppVideoPlayer = enabled
+        setExtensionEnabled(MEDIA_RADAR_ID, enabled || mediaRadarEnabled)
         runCatching {
             mediaRadarPort?.postMessage(JSONObject().put("type", "SET_APP_PLAYER").put("enabled", enabled))
         }
