@@ -145,6 +145,8 @@ class BrowserViewModel(
 
     private val _bottomBarVisible = MutableStateFlow(true)
     val bottomBarVisible: StateFlow<Boolean> = _bottomBarVisible.asStateFlow()
+    private val _pageScrollY = MutableStateFlow(0)
+    val pageScrollY: StateFlow<Int> = _pageScrollY.asStateFlow()
 
     val colorTheme: StateFlow<ColorTheme> = MutableStateFlow(ColorTheme.PURPLE).also { out ->
         viewModelScope.launch { preferences.stateFlow.collect { out.value = it.colorTheme } }
@@ -1089,6 +1091,10 @@ class BrowserViewModel(
 
     // ---- SessionEventListener ----
 
+    override fun onPageScrollPosition(tabId: String, scrollY: Int) {
+        if (_uiState.value.activeTabId == tabId) _pageScrollY.value = scrollY
+    }
+
     override fun onPageScroll(tabId: String, scrollDeltaY: Int) {
         if (_uiState.value.activeTabId != tabId) return
         // Finger/page scroll up (content moves upward) hides the floating bar; scroll down reveals it.
@@ -1096,6 +1102,7 @@ class BrowserViewModel(
     }
 
     override fun onLocationChange(tabId: String, url: String, canGoBack: Boolean?, canGoForward: Boolean?) {
+        if (_uiState.value.activeTabId == tabId) _pageScrollY.value = 0
         val tab = _uiState.value.tabs.firstOrNull { it.id == tabId }
         val previousUrl = tab?.url.orEmpty()
         updateTab(tabId) { current ->
