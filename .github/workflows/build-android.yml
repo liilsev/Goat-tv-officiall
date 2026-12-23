@@ -2,7 +2,7 @@ name: Build Goat Android APK
 
 on:
   push:
-    branches: [main, clear-glass-ui, video-player-fix]
+    branches: [main, clear-glass-ui, video-player-fix, pull-to-refresh-goat]
   workflow_dispatch:
 
 permissions:
