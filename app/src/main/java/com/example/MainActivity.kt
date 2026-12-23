@@ -98,6 +98,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -245,6 +246,10 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
     val activeTab = state.activeTab ?: BrowserTab()
 
     var webView by remember { mutableStateOf<android.view.View?>(null) }
+    var swipeRefreshLayout by remember { mutableStateOf<SwipeRefreshLayout?>(null) }
+    LaunchedEffect(activeTab.id, activeTab.isLoading) {
+        if (!activeTab.isLoading) swipeRefreshLayout?.isRefreshing = false
+    }
     var sampled by remember(activeTab.id) { mutableStateOf<PageColors?>(null) }
     val showsWebPage = !activeTab.isHomePage && state.engineReady
     LaunchedEffect(activeTab.id, showsWebPage, webView, bottomBarVisible) {
@@ -560,8 +565,26 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         .onSizeChanged { browserViewportSize = it }
                 ) {
                     AndroidView(
-                        factory = { ctx -> (viewModel.createRenderView(ctx) ?: android.view.View(ctx)).also { webView = it } },
-                        update = { view -> viewModel.attachActiveTabToView(view) },
+                        factory = { ctx ->
+                            SwipeRefreshLayout(ctx).apply {
+                                setColorSchemeColors(palette.accentBright.toArgb())
+                                setProgressBackgroundColorSchemeColor(palette.glassFillElevated.toArgb())
+                                setOnRefreshListener {
+                                    viewModel.forceReload()
+                                }
+                                val pageView = viewModel.createRenderView(ctx) ?: android.view.View(ctx)
+                                webView = pageView
+                                swipeRefreshLayout = this
+                                addView(pageView, SwipeRefreshLayout.LayoutParams(
+                                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                                    android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                                ))
+                            }
+                        },
+                        update = { container ->
+                            swipeRefreshLayout = container as? SwipeRefreshLayout
+                            viewModel.attachActiveTabToView((container as? SwipeRefreshLayout)?.getChildAt(0))
+                        },
                         modifier = Modifier.fillMaxSize()
                     )
                     val inlineState = state.inlinePlayer
