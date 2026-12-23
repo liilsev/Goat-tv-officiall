@@ -82,6 +82,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -566,6 +567,9 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         .clipToBounds()
                         .onSizeChanged { browserViewportSize = it }
                 ) {
+                    // Recreate the AndroidView after GeckoRuntime becomes ready.
+                    // The previous placeholder View cannot be upgraded into a GeckoView.
+                    key(state.engineReady) {
                     AndroidView(
                         factory = { ctx ->
                             SwipeRefreshLayout(ctx).apply {
@@ -589,6 +593,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         },
                         modifier = Modifier.fillMaxSize()
                     )
+                    }
                     val inlineState = state.inlinePlayer
                     if (state.useAppVideoPlayer &&
                         inlineState != null &&
