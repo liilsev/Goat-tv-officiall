@@ -477,6 +477,13 @@
   }
 
   function findBestPlayerVideo() {
+    // Keep tracking the video already owned by the app player even after it scrolls
+    // outside the viewport. This is what lets the player dock instead of disappearing.
+    if (replacedVideoEl && replacedVideoEl.isConnected && !isJunkVideoElement(replacedVideoEl)) {
+      const rect = replacedVideoEl.getBoundingClientRect();
+      const media = getDirectPlayableUrl(replacedVideoEl);
+      if (media) return { video: replacedVideoEl, rect: rect, media: media };
+    }
     const videos = Array.from(document.querySelectorAll('video'));
     let best = null;
     let bestArea = 0;
@@ -529,6 +536,13 @@
     const title = (video.getAttribute('title') || video.getAttribute('aria-label') || document.title || 'Video').slice(0, 96);
     const fmt = STREAM_RE.test(media.url) ? (media.url.toLowerCase().includes('.mpd') ? 'DASH' : 'M3U8') : 'MP4';
 
+    const isInViewport = rect.bottom > 0 && rect.top < vh && rect.right > 0 && rect.left < vw;
+    const videoAspect = video.videoWidth > 0 && video.videoHeight > 0
+      ? video.videoWidth / video.videoHeight
+      : 16 / 9;
+    // When the source video scrolls away, keep a compact, visible dock at bottom-right.
+    const dockWidth = 0.42;
+    const dockHeight = Math.max(0.12, Math.min(0.46, (dockWidth * vw / videoAspect) / vh));
     const payload = {
       type: 'INLINE_PLAYER_SYNC',
       active: true,
@@ -537,10 +551,10 @@
       category: media.category,
       formatLabel: fmt,
       pageUrl: location.href,
-      leftRatio: Math.max(-0.5, Math.min(1.5, rect.left / vw)),
-      topRatio: Math.max(-0.5, Math.min(1.5, rect.top / vh)),
-      widthRatio: Math.max(0.05, Math.min(1.0, rect.width / vw)),
-      heightRatio: Math.max(0.05, Math.min(1.0, rect.height / vh))
+      leftRatio: isInViewport ? Math.max(0, Math.min(1, rect.left / vw)) : 0.56,
+      topRatio: isInViewport ? Math.max(0, Math.min(1, rect.top / vh)) : Math.max(0.02, 0.98 - dockHeight),
+      widthRatio: isInViewport ? Math.max(0.05, Math.min(1.0, rect.width / vw)) : dockWidth,
+      heightRatio: isInViewport ? Math.max(0.05, Math.min(1.0, rect.height / vh)) : dockHeight
     };
 
     const key = [
