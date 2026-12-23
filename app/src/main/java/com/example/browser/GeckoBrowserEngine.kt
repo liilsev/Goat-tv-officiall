@@ -3,6 +3,7 @@ package com.example.browser
 import org.mozilla.geckoview.BasicSelectionActionDelegate
 import android.content.Context
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
 import android.util.Log
 import android.view.View
@@ -44,6 +45,8 @@ class GeckoBrowserEngine(
     private val lastForwardState = ConcurrentHashMap<String, Boolean>()
     private val installedExtensions = ConcurrentHashMap<String, WebExtension>()
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val extensionThread = HandlerThread("GoatExtensionManager").apply { start() }
+    private val extensionHandler = Handler(extensionThread.looper)
     private var attachedView: GeckoView? = null
     private var attachedTabId: String? = null
     private var mediaRadarEnabled: Boolean = true
@@ -987,21 +990,23 @@ class GeckoBrowserEngine(
             onResult("GeckoView engine is not active on this device")
             return
         }
-        controller.install(url, WebExtensionController.INSTALLATION_METHOD_MANAGER).accept(
-            { ext ->
-                if (ext != null) {
-                    installedExtensions[ext.id] = ext
-                    postExtensionsList()
-                    postMain { onResult("Installed " + (ext.metaData.name ?: ext.id)) }
-                } else {
-                    postMain { onResult("Install failed: GeckoView returned no extension") }
+        extensionHandler.post {
+            controller.install(url, WebExtensionController.INSTALLATION_METHOD_MANAGER).accept(
+                { ext ->
+                    if (ext != null) {
+                        installedExtensions[ext.id] = ext
+                        postExtensionsList()
+                        postMain { onResult("Installed " + (ext.metaData.name ?: ext.id)) }
+                    } else {
+                        postMain { onResult("Install failed: GeckoView returned no extension") }
+                    }
+                },
+                { err ->
+                    Log.e(TAG, "WebExtension install failed for " + url, err)
+                    postMain { onResult("Install failed: " + (err?.message ?: err?.javaClass?.simpleName ?: "Unknown GeckoView error")) }
                 }
-            },
-            { err ->
-                Log.e(TAG, "WebExtension install failed for " + url, err)
-                postMain { onResult("Install failed: " + (err?.message ?: err?.javaClass?.simpleName ?: "Unknown GeckoView error")) }
-            }
-        )
+            )
+        }
     }
 
     override fun findInPage(tabId: String, query: String, backwards: Boolean) {
