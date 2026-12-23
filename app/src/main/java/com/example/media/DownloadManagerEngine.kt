@@ -11,6 +11,9 @@ import android.webkit.CookieManager
 import androidx.core.content.FileProvider
 import com.example.data.BrowserRepository
 import com.example.data.DownloadEntity
+import com.yausername.youtubedl_android.FFmpeg
+import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,6 +59,8 @@ class DownloadManagerEngine(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val activeJobs = ConcurrentHashMap<Long, Job>()
     private val cookieStore = ConcurrentHashMap<String, List<Cookie>>()
+    private val youtubeProcessIds = ConcurrentHashMap<Long, String>()
+    @Volatile private var youtubeInitialized = false
 
     private val sessionCookieJar = object : CookieJar {
         override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
@@ -213,7 +218,124 @@ class DownloadManagerEngine(
         }
     }
 
+    /**
+     * Queue a YouTube page through yt-dlp, then register the finished file in the normal
+     * Goat Browser download history and MediaStore export flow.
+     */
+    fun enqueueYouTubeDownload(url: String, pageUrl: String = url) {
+        if (!YouTubeMediaParser.isYouTubeUrl(url)) return
+        scope.launch {
+            val cleanUrl = url.trim()
+            val entity = DownloadEntity(
+                fileName = "YouTube video.mp4",
+                url = cleanUrl,
+                pageUrl = pageUrl,
+                category = MediaCategory.VIDEO.name,
+                format = "MP4",
+                status = DownloadStatus.QUEUED.name,
+                localPath = ""
+            )
+            val id = repository.insertDownload(entity)
+            startYouTubeDownload(entity.copy(id = id))
+        }
+    }
+
+    private fun ensureYouTubeEngineReady() {
+        if (youtubeInitialized) return
+        synchronized(this) {
+            if (youtubeInitialized) return
+            YoutubeDL.getInstance().init(context)
+            FFmpeg.getInstance().init(context)
+            youtubeInitialized = true
+        }
+    }
+
+    private fun youtubeTempDir(id: Long) = File(downloadsDir, ".youtube_$id")
+
+    private fun startYouTubeDownload(item: DownloadEntity) {
+        activeJobs[item.id]?.cancel()
+        val processId = "goat-youtube-${item.id}"
+        val job = scope.launch {
+            try {
+                ensureYouTubeEngineReady()
+                val tempDir = youtubeTempDir(item.id).apply { mkdirs() }
+                repository.updateDownload(
+                    item.copy(
+                        status = DownloadStatus.ACTIVE.name,
+                        localPath = tempDir.absolutePath,
+                        errorMessage = ""
+                    )
+                )
+                BrowserNotifications.notifyDownloadStarted(context, item.id, item.fileName, "YouTube")
+
+                val request = YoutubeDLRequest(item.url).apply {
+                    addOption("--no-playlist")
+                    addOption("--no-mtime")
+                    addOption("-f", "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best")
+                    addOption("--merge-output-format", "mp4")
+                    addOption("-o", File(tempDir, "%(title).160B [%(id)s].%(ext)s").absolutePath)
+                }
+                youtubeProcessIds[item.id] = processId
+                YoutubeDL.getInstance().execute(request, processId) { _, _, _ -> Unit }
+
+                val downloaded = tempDir.listFiles()
+                    ?.filter { file ->
+                        file.isFile && file.length() > 0L &&
+                            MediaFormatHelper.inferCategory(file.name) in setOf(MediaCategory.VIDEO, MediaCategory.AUDIO)
+                    }
+                    ?.maxByOrNull { it.lastModified() }
+                    ?: throw IllegalStateException("yt-dlp finished but no video or audio file was produced")
+
+                val format = MediaFormatHelper.inferFormat(downloaded.name).ifBlank { "MP4" }
+                val category = MediaFormatHelper.inferCategory(downloaded.name).let {
+                    if (it == MediaCategory.OTHER) MediaCategory.VIDEO else it
+                }
+                val baseName = downloaded.name.substringBeforeLast('.', downloaded.name)
+                var destination = File(downloadsDir, MediaFormatHelper.sanitizeFileName(baseName, format))
+                if (destination.exists()) {
+                    destination = File(downloadsDir, MediaFormatHelper.sanitizeFileName("${baseName}_${item.id}", format))
+                }
+                if (!downloaded.renameTo(destination)) {
+                    downloaded.inputStream().use { input ->
+                        FileOutputStream(destination).use { output -> input.copyTo(output) }
+                    }
+                    downloaded.delete()
+                }
+
+                val completed = item.copy(
+                    fileName = destination.name,
+                    category = category.name,
+                    format = format,
+                    status = DownloadStatus.COMPLETED.name,
+                    downloadedBytes = destination.length(),
+                    totalBytes = destination.length(),
+                    supportsResume = false,
+                    localPath = destination.absolutePath,
+                    errorMessage = ""
+                )
+                repository.updateDownload(completed)
+                exportToMediaStore(destination, category, format)
+                BrowserNotifications.notifyDownloadCompleted(context, item.id, destination.name, destination.length())
+                tempDir.deleteRecursively()
+            } catch (_: CancellationException) {
+                // Pause/cancel is handled by the existing download controls.
+            } catch (t: Throwable) {
+                val latest = repository.getDownloadById(item.id) ?: item
+                if (latest.status != DownloadStatus.PAUSED.name && latest.status != DownloadStatus.CANCELLED.name) {
+                    val reason = t.message?.takeIf { it.isNotBlank() } ?: "YouTube download failed — tap Retry"
+                    repository.updateDownload(latest.copy(status = DownloadStatus.FAILED.name, errorMessage = reason))
+                    BrowserNotifications.notifyDownloadFailed(context, item.id, latest.fileName, reason)
+                }
+            } finally {
+                youtubeProcessIds.remove(item.id)
+                activeJobs.remove(item.id)
+            }
+        }
+        activeJobs[item.id] = job
+    }
+
     fun pauseDownload(id: Long) {
+        youtubeProcessIds[id]?.let { runCatching { YoutubeDL.getInstance().destroyProcessById(it) } }
         activeJobs.remove(id)?.cancel()
         scope.launch {
             val item = repository.getDownloadById(id)
@@ -225,6 +347,7 @@ class DownloadManagerEngine(
     }
 
     fun cancelDownload(id: Long) {
+        youtubeProcessIds[id]?.let { runCatching { YoutubeDL.getInstance().destroyProcessById(it) } }
         activeJobs.remove(id)?.cancel()
         scope.launch {
             val item = repository.getDownloadById(id)
@@ -232,6 +355,7 @@ class DownloadManagerEngine(
                 runCatching { File(item.localPath).delete() }
             }
             repository.updateDownloadStatus(id, DownloadStatus.CANCELLED.name)
+            youtubeTempDir(id).deleteRecursively()
             BrowserNotifications.cancelDownloadNotifications(context, id)
         }
     }
@@ -239,17 +363,20 @@ class DownloadManagerEngine(
     fun resumeOrRetry(id: Long) {
         scope.launch {
             val item = repository.getDownloadById(id) ?: return@launch
-            startDownloadJob(item, convertSubtitleTo = null)
+            if (YouTubeMediaParser.isYouTubeUrl(item.url)) startYouTubeDownload(item)
+            else startDownloadJob(item, convertSubtitleTo = null)
         }
     }
 
     fun deleteDownload(item: DownloadEntity) {
+        youtubeProcessIds[item.id]?.let { runCatching { YoutubeDL.getInstance().destroyProcessById(it) } }
         activeJobs.remove(item.id)?.cancel()
         scope.launch {
             if (item.localPath.isNotBlank()) {
                 runCatching { File(item.localPath).delete() }
             }
             repository.deleteDownload(item.id)
+            youtubeTempDir(item.id).deleteRecursively()
             BrowserNotifications.cancelDownloadNotifications(context, item.id)
         }
     }
