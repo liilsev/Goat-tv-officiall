@@ -240,6 +240,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
     val currentPageScrollY by androidx.compose.runtime.rememberUpdatedState(pageScrollY)
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val barAtTop by viewModel.barAtTop.collectAsStateWithLifecycle()
+    val fixedAddressBar by viewModel.fixedAddressBar.collectAsStateWithLifecycle()
     val bottomBarVisible by viewModel.bottomBarVisible.collectAsStateWithLifecycle()
     val pipOnLeave by viewModel.pipOnLeave.collectAsStateWithLifecycle()
     val appOpenRequest by viewModel.appOpenRequest.collectAsStateWithLifecycle()
@@ -302,7 +303,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
         }
     }
     val toolbarScrollOffset by animateDpAsState(
-        targetValue = if (bottomBarVisible || state.isAddressBarEditing || activeTab.isHomePage) 0.dp else 140.dp,
+        targetValue = if (fixedAddressBar || bottomBarVisible || state.isAddressBarEditing || activeTab.isHomePage) 0.dp else 140.dp,
         // Slow, eased slide with a short pause before hiding.
         animationSpec = if (bottomBarVisible) {
             tween(durationMillis = 700, easing = FastOutSlowInEasing)
@@ -897,6 +898,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         mediaAutoBadge = state.mediaAutoBadge,
                         useAppVideoPlayer = state.useAppVideoPlayer,
                         barAtTop = barAtTop,
+                        fixedAddressBar = fixedAddressBar,
                         defaultVideoQuality = state.defaultVideoQuality,
                         defaultSubtitleFormat = state.defaultSubtitleFormat,
                         engineVersionLabel = viewModel.engineVersionLabel,
@@ -961,6 +963,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         onSetMediaAutoBadge = viewModel::setMediaAutoBadge,
                         onSetUseAppVideoPlayer = viewModel::setUseAppVideoPlayer,
                         onSetBarAtTop = viewModel::setBarAtTop,
+                        onSetFixedAddressBar = viewModel::setFixedAddressBar,
                         pipOnLeave = pipOnLeave,
                         backgroundPlay = backgroundPlay,
                         onSetPipOnLeave = { enabled ->
