@@ -73,6 +73,9 @@ class BrowserViewModel(
     val barAtTop: StateFlow<Boolean> = MutableStateFlow(false).also { out ->
         viewModelScope.launch { preferences.stateFlow.collect { out.value = it.barAtTop } }
     }
+    val fixedAddressBar: StateFlow<Boolean> = MutableStateFlow(true).also { out ->
+        viewModelScope.launch { preferences.stateFlow.collect { out.value = it.fixedAddressBar } }
+    }
     val pipOnLeave: StateFlow<Boolean> = MutableStateFlow(false).also { out ->
         viewModelScope.launch { preferences.stateFlow.collect { out.value = it.pipOnLeave } }
     }
@@ -1048,6 +1051,7 @@ class BrowserViewModel(
         }
     }
     fun setBarAtTop(enabled: Boolean) { viewModelScope.launch { preferences.setBarAtTop(enabled) } }
+    fun setFixedAddressBar(enabled: Boolean) { viewModelScope.launch { preferences.setFixedAddressBar(enabled) } }
 
     fun setUseAppVideoPlayer(enabled: Boolean) {
         viewModelScope.launch {
