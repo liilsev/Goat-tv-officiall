@@ -450,6 +450,19 @@
       const cat = STREAM_RE.test(abs) ? 'STREAM' : 'VIDEO';
       if (!isJunkUrl(abs, cat)) return { url: abs, category: cat };
     }
+
+    // Many real players use MediaSource Extensions: the <video> element exposes
+    // only a blob: URL, while the actual HLS/DASH/progressive request is observed
+    // by the extension background script. Reuse that page-scoped media request
+    // rather than handing the blob: URL to ExoPlayer (which cannot open it).
+    if (latestTabMedia && latestTabMedia.url &&
+        /^https?:\/\//i.test(latestTabMedia.url)) {
+      const fallbackUrl = latestTabMedia.url;
+      const fallbackCategory = latestTabMedia.category === 'STREAM' ? 'STREAM' : 'VIDEO';
+      if (!isJunkUrl(fallbackUrl, fallbackCategory)) {
+        return { url: fallbackUrl, category: fallbackCategory };
+      }
+    }
     return null;
   }
 
