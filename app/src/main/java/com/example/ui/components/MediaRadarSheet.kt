@@ -67,6 +67,7 @@ import com.example.media.DetectedMediaItem
 import com.example.media.MediaCategory
 import com.example.media.MediaFormatHelper
 import com.example.media.StreamPreviewHelper
+import com.example.media.YouTubeMediaParser
 import com.example.ui.designsystem.GlassShapes
 import com.example.ui.designsystem.LiquidGlassBadge
 import com.example.ui.designsystem.LiquidGlassCard
@@ -84,6 +85,8 @@ fun MediaRadarSheet(
     probingHlsId: String?,
     defaultSubtitleFormat: String,
     isPrivate: Boolean,
+    currentPageUrl: String,
+    onDownloadYouTube: (String) -> Unit,
     onRescan: () -> Unit,
     onDownload: (url: String, title: String, category: MediaCategory, formatLabel: String, pageUrl: String, convertSubTo: String?) -> Unit,
     onPreview: (url: String, title: String, formatLabel: String, pageUrl: String, category: MediaCategory) -> Unit,
@@ -212,6 +215,29 @@ fun MediaRadarSheet(
                     accented = radarConnected,
                     isPrivate = isPrivate
                 )
+            }
+
+            if (YouTubeMediaParser.isYouTubeUrl(currentPageUrl)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("YouTube video detected", color = palette.textPrimary, fontWeight = FontWeight.SemiBold)
+                        Text("Use the yt-dlp engine for higher-quality downloads", color = palette.textSecondary, style = MaterialTheme.typography.labelSmall)
+                    }
+                    Button(
+                        onClick = { onDownloadYouTube(currentPageUrl) },
+                        colors = ButtonDefaults.buttonColors(containerColor = palette.accent)
+                    ) {
+                        Icon(Icons.Rounded.Download, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Download")
+                    }
+                }
             }
 
             if (radarDiagnostic.isNotBlank()) {
