@@ -1,5 +1,16 @@
 package com.example
 
+import com.example.ui.designsystem.DarkGlassPalette
+import com.example.ui.designsystem.LightGlassPalette
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.Color
+import androidx.compose.animation.animateColorAsState
+import com.example.browser.samplePageColors
+import com.example.browser.PageColors
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.AlertDialog
 import com.example.media.PlaybackService
@@ -213,23 +224,50 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
     val downloads by viewModel.downloads.collectAsStateWithLifecycle()
     val palette = LocalGlassPalette.current
 
-    // Synchronize Android system bars with Goat Browser's active light/dark palette.
-    SideEffect {
-        val activity = context as? Activity
-        activity?.window?.let { window ->
-            val systemBarColor = palette.backgroundBase.toArgb()
-            window.statusBarColor = systemBarColor
-            window.navigationBarColor = systemBarColor
-            window.isNavigationBarContrastEnforced = false
-            window.isStatusBarContrastEnforced = false
-            WindowInsetsControllerCompat(window, window.decorView).apply {
-                isAppearanceLightStatusBars = !palette.isDark
-                isAppearanceLightNavigationBars = !palette.isDark
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val activeTab = state.activeTab ?: BrowserTab()
+
+    var webView by remember { mutableStateOf<android.view.View?>(null) }
+    var sampled by remember(activeTab.id) { mutableStateOf<PageColors?>(null) }
+    val showsWebPage = !activeTab.isHomePage && state.engineReady
+    LaunchedEffect(activeTab.id, showsWebPage, webView) {
+        while (showsWebPage) {
+            delay(400L)
+            // Nothing to repaint while the app is in the background.
+            if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                webView?.let { view -> samplePageColors(view)?.let { sampled = it } }
             }
         }
     }
+    val pageTopColor by animateColorAsState(
+        sampled?.takeIf { showsWebPage }?.let { Color(it.top) } ?: palette.backgroundBase,
+        label = "page_top_color"
+    )
+    val pageBottomColor by animateColorAsState(
+        sampled?.takeIf { showsWebPage }?.let { Color(it.bottom) } ?: palette.backgroundBase,
+        label = "page_bottom_color"
+    )
+    // Bar text and icons follow the page brightness so they stay readable.
+    val barPalette = when {
+        !showsWebPage || sampled == null -> palette
+        pageBottomColor.luminance() > 0.45f -> LightGlassPalette
+        else -> DarkGlassPalette
+    }
 
-    val activeTab = state.activeTab ?: BrowserTab()
+    // Synchronize Android system bars with the colors of the page on screen.
+    SideEffect {
+        val activity = context as? Activity
+        activity?.window?.let { window ->
+            window.statusBarColor = pageTopColor.toArgb()
+            window.navigationBarColor = pageBottomColor.toArgb()
+            window.isNavigationBarContrastEnforced = false
+            window.isStatusBarContrastEnforced = false
+            WindowInsetsControllerCompat(window, window.decorView).apply {
+                isAppearanceLightStatusBars = pageTopColor.luminance() > 0.45f
+                isAppearanceLightNavigationBars = pageBottomColor.luminance() > 0.45f
+            }
+        }
+    }
     val toolbarScrollOffset by animateDpAsState(
         targetValue = if (bottomBarVisible || state.isAddressBarEditing || activeTab.isHomePage) 0.dp else 140.dp,
         // Slow, eased slide with a short pause before hiding.
@@ -250,7 +288,6 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
     var pendingFileCallback by remember { mutableStateOf<((List<Uri>?) -> Unit)?>(null) }
     var hasAutoPromptedPermissions by remember { mutableStateOf(false) }
 
-    val lifecycleOwner = LocalLifecycleOwner.current
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
@@ -419,7 +456,18 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
     val menuOpen = state.overlay != BrowserOverlay.NONE && state.overlay != BrowserOverlay.TABS
     val pageBlur by animateDpAsState(if (menuOpen) 24.dp else 0.dp, label = "page_blur")
 
-    Box(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+    val statusInsets = WindowInsets.statusBars
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            // Paint behind the transparent system bars in the page's own colors.
+            .drawBehind {
+                drawRect(pageBottomColor)
+                drawRect(pageTopColor, size = Size(size.width, statusInsets.getTop(this).toFloat()))
+            }
+            .statusBarsPadding()
+            .navigationBarsPadding()
+    ) {
         // The page itself: blurred behind an open menu, and sampled by the bottom bar.
         Box(
             modifier = Modifier
@@ -450,14 +498,14 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(palette.backgroundBase)
+                        .background(pageBottomColor)
                         // End the page at the glass dock so site buttons stay tappable.
                         .padding(bottom = pageBottomInset)
                         .clipToBounds()
                         .onSizeChanged { browserViewportSize = it }
                 ) {
                     AndroidView(
-                        factory = { ctx -> viewModel.createRenderView(ctx) ?: android.view.View(ctx) },
+                        factory = { ctx -> (viewModel.createRenderView(ctx) ?: android.view.View(ctx)).also { webView = it } },
                         update = { view -> viewModel.attachActiveTabToView(view) },
                         modifier = Modifier.fillMaxSize()
                     )
@@ -510,10 +558,12 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         .padding(top = 8.dp)
                 )
 
+                CompositionLocalProvider(LocalGlassPalette provides barPalette) {
                 val webPage = !activeTab.isHomePage && state.engineReady
                 if (webPage && !state.isAddressBarEditing) {
                     GlassDock(
                         height = dockHeight,
+                        pageColor = pageBottomColor,
                         modifier = Modifier.align(Alignment.BottomCenter).offset(y = toolbarScrollOffset)
                     )
                 }
@@ -573,6 +623,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                     },
                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomBarOffsetDp.dp).offset(y = toolbarScrollOffset)
                 )
+                }
                 }
             }
         }

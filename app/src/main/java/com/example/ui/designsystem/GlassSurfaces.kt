@@ -148,7 +148,7 @@ fun InsideGlass(inside: Boolean, content: @Composable () -> Unit) {
  * begins, so it shows the page's lower edge shifted down and blurred, over a light tint.
  */
 @Composable
-fun GlassDock(height: Dp, modifier: Modifier = Modifier) {
+fun GlassDock(height: Dp, pageColor: Color, modifier: Modifier = Modifier) {
     val palette = LocalGlassPalette.current
     val backdrop = LocalGlassBackdrop.current
     val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
@@ -160,7 +160,7 @@ fun GlassDock(height: Dp, modifier: Modifier = Modifier) {
             .clip(shape)
             .onGloballyPositioned { origin = it.positionInRoot() }
             .drawBehind {
-                drawRect(palette.backgroundBase)
+                drawRect(pageColor)
                 backdrop?.layer?.let { layer ->
                     translate(
                         backdrop.origin.x - origin.x,
@@ -169,7 +169,7 @@ fun GlassDock(height: Dp, modifier: Modifier = Modifier) {
                         drawLayer(layer)
                     }
                 }
-                drawRect(if (palette.isDark) Color.Black.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.45f))
+                drawRect(pageColor.copy(alpha = 0.55f))
                 drawRect(
                     Brush.verticalGradient(
                         listOf(Color.White.copy(alpha = 0.14f), Color.Transparent),
