@@ -20,6 +20,7 @@ interface SessionEventListener {
     fun onRadarStatusChanged(connected: Boolean) {}
     fun onRadarDiagnostic(status: String) {}
     fun onPageScroll(tabId: String, scrollDeltaY: Int) {}
+    fun onPageScrollPosition(tabId: String, scrollY: Int) {}
     fun onPlaybackChange(tabId: String, playing: Boolean?) {}
     fun onOpenInAppRequested(request: AppOpenRequest) {}
     fun onPlaybackInfo(tabId: String, info: MediaInfo) {}
