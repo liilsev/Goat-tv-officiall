@@ -450,23 +450,23 @@
       const cat = STREAM_RE.test(abs) ? 'STREAM' : 'VIDEO';
       if (!isJunkUrl(abs, cat)) return { url: abs, category: cat };
     }
-    if (latestTabMedia && latestTabMedia.url && /^https?:\/\//i.test(latestTabMedia.url)) {
-      return {
-        url: latestTabMedia.url,
-        category: latestTabMedia.category || (STREAM_RE.test(latestTabMedia.url) ? 'STREAM' : 'VIDEO')
-      };
-    }
     return null;
   }
 
   function restoreSiteVideo() {
     if (replacedVideoEl) {
       try {
+        const shouldResume = replacedVideoEl.dataset.goatPrevPaused === '0';
         replacedVideoEl.style.visibility = replacedVideoEl.dataset.goatPrevVis || '';
         replacedVideoEl.muted = replacedVideoEl.dataset.goatPrevMuted === '1';
         delete replacedVideoEl.dataset.goatReplaced;
         delete replacedVideoEl.dataset.goatPrevVis;
         delete replacedVideoEl.dataset.goatPrevMuted;
+        delete replacedVideoEl.dataset.goatPrevPaused;
+        if (shouldResume) {
+          const resumePromise = replacedVideoEl.play();
+          if (resumePromise && typeof resumePromise.catch === 'function') resumePromise.catch(() => {});
+        }
       } catch (_) {}
       replacedVideoEl = null;
     }
@@ -514,6 +514,7 @@
     if (!video.dataset.goatReplaced) {
       video.dataset.goatPrevVis = video.style.visibility || '';
       video.dataset.goatPrevMuted = video.muted ? '1' : '0';
+      video.dataset.goatPrevPaused = video.paused ? '1' : '0';
       video.dataset.goatReplaced = '1';
     }
     try {
