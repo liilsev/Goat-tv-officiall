@@ -436,6 +436,9 @@
   // ---- In-Place App Video Player Replacement ----
 
   function getDirectPlayableUrl(video) {
+    // Encrypted Media Extensions (Widevine/FairPlay) cannot be handed to the
+    // generic ExoPlayer replacement. Leave protected playback with the site.
+    try { if (video.mediaKeys) return null; } catch (_) {}
     const candidates = [];
     if (video.currentSrc) candidates.push(video.currentSrc);
     if (video.getAttribute('src')) candidates.push(video.getAttribute('src'));
@@ -503,7 +506,9 @@
     for (const v of videos) {
       if (isJunkVideoElement(v)) continue;
       const rect = v.getBoundingClientRect();
-      if (rect.width < 180 || rect.height < 110) continue;
+      // Include compact and portrait players; the previous 180x110 gate
+      // skipped many mobile layouts and embedded players.
+      if (rect.width < 120 || rect.height < 80) continue;
       if (rect.bottom <= 20 || rect.top >= window.innerHeight - 20) continue;
       const media = getDirectPlayableUrl(v);
       if (!media) continue;
@@ -833,8 +838,9 @@
     }
     scan();
   }, true);
-  document.addEventListener('loadedmetadata', scan, true);
-  document.addEventListener('canplay', scan, true);
+  document.addEventListener('loadedmetadata', () => { scan(); scheduleInlineSync(); }, true);
+  document.addEventListener('canplay', () => { scan(); scheduleInlineSync(); }, true);
+  document.addEventListener('encrypted', () => scheduleInlineSync(), true);
   document.addEventListener('yt-navigate-finish', () => {
     seenUrls.clear();
     latestTabMedia = null;
