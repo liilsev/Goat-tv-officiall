@@ -34,6 +34,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
 import kotlinx.coroutines.yield
 
 data class Playback(
@@ -52,6 +57,12 @@ class BrowserViewModel(
 
     private val engine: BrowserEngine = engineFactory?.invoke(this) ?: GeckoBrowserEngine(this)
     private val telegramClient = ReelRelayTelegramClient()
+
+    private val _mozillaAddons = MutableStateFlow<List<MozillaAddon>>(emptyList())
+    val mozillaAddons: StateFlow<List<MozillaAddon>> = _mozillaAddons.asStateFlow()
+    private val _mozillaSearching = MutableStateFlow(false)
+    val mozillaSearching: StateFlow<Boolean> = _mozillaSearching.asStateFlow()
+    private val amoHttpClient = OkHttpClient()
 
     private val _uiState = MutableStateFlow(
         BrowserUiState(
@@ -913,6 +924,63 @@ class BrowserViewModel(
         engine.setExtensionEnabled(id, enabled)
         _uiState.update { state ->
             state.copy(extensions = state.extensions.map { if (it.id == id) it.copy(enabled = enabled) else it })
+        }
+    }
+
+    fun searchMozillaAddons(query: String) {
+        val term = query.trim()
+        if (term.length < 2) {
+            showToast("Enter at least 2 characters")
+            return
+        }
+        viewModelScope.launch {
+            _mozillaSearching.value = true
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val encoded = java.net.URLEncoder.encode(term, "UTF-8")
+                    val request = Request.Builder()
+                        .url("https://addons.mozilla.org/api/v5/addons/search/?q=$encoded&app=firefox&type=extension&page_size=25")
+                        .header("Accept", "application/json")
+                        .build()
+                    amoHttpClient.newCall(request).execute().use { response ->
+                        if (!response.isSuccessful) error("Mozilla store returned HTTP ${response.code}")
+                        val root = JSONObject(response.body?.string().orEmpty())
+                        val items = root.optJSONArray("results") ?: org.json.JSONArray()
+                        buildList {
+                            for (i in 0 until items.length()) {
+                                val item = items.optJSONObject(i) ?: continue
+                                val versionObj = item.optJSONObject("current_version") ?: continue
+                                val file = versionObj.optJSONObject("file") ?: continue
+                                val installUrl = file.optString("url")
+                                if (!installUrl.startsWith("https://")) continue
+                                val summaryValue = item.opt("summary")
+                                val summary = when (summaryValue) {
+                                    is JSONObject -> summaryValue.optString(item.optString("default_locale")).ifBlank {
+                                        summaryValue.optString("en-US")
+                                    }
+                                    is String -> summaryValue
+                                    else -> ""
+                                }
+                                add(MozillaAddon(
+                                    id = item.optString("guid").ifBlank { item.optString("slug") },
+                                    name = item.optString("name").ifBlank { "Firefox extension" },
+                                    summary = summary,
+                                    version = versionObj.optString("version"),
+                                    iconUrl = item.optString("icon_url"),
+                                    installUrl = installUrl,
+                                    pageUrl = item.optString("url"),
+                                    users = item.optInt("weekly_downloads", item.optInt("average_daily_users"))
+                                ))
+                            }
+                        }
+                    }
+                }
+            }
+            _mozillaSearching.value = false
+            result.onSuccess { addons ->
+                _mozillaAddons.value = addons
+                if (addons.isEmpty()) showToast("No compatible listings found")
+            }.onFailure { showToast("Mozilla store search failed: ${it.message ?: "network error"}") }
         }
     }
 
