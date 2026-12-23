@@ -555,6 +555,7 @@ fun SettingsSheet(
                                 }
                                 repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                             }
+                        }
                         Text("Glass style", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
                         GlassStyle.entries.chunked(3).forEach { row ->
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -569,7 +570,6 @@ fun SettingsSheet(
                             CornerStyle.entries.forEach { style ->
                                 LiquidGlassChip(style.label, palette.cornerStyle == style, { onSetCornerStyle(style) }, modifier = Modifier.weight(1f))
                             }
-                        }
                         }
                     }
                 }
