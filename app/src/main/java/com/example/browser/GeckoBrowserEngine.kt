@@ -320,7 +320,21 @@ class GeckoBrowserEngine(
         controller.list().accept(
             { extensions ->
                 installedExtensions.clear()
-                extensions.forEach { extension -> installedExtensions[extension.id] = extension }
+                extensions.forEach { extension ->
+                    installedExtensions[extension.id] = extension
+                    if (extension.id == MEDIA_RADAR_ID) {
+                        extension.setMessageDelegate(radarMessageDelegate, NATIVE_APP_ID)
+                        sessions.values.forEach { session ->
+                            runCatching {
+                                session.webExtensionController.setMessageDelegate(
+                                    extension,
+                                    radarMessageDelegate,
+                                    NATIVE_APP_ID
+                                )
+                            }
+                        }
+                    }
+                }
                 postExtensionsList()
             },
             { error ->
