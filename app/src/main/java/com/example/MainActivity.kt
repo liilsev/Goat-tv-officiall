@@ -236,6 +236,8 @@ class MainActivity : ComponentActivity() {
 fun GoatBrowserRoot(viewModel: BrowserViewModel) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val pageScrollY by viewModel.pageScrollY.collectAsStateWithLifecycle()
+    val currentPageScrollY by androidx.compose.runtime.rememberUpdatedState(pageScrollY)
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val barAtTop by viewModel.barAtTop.collectAsStateWithLifecycle()
     val bottomBarVisible by viewModel.bottomBarVisible.collectAsStateWithLifecycle()
@@ -589,7 +591,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                                             horizontal = true
                                             break
                                         }
-                                        if (dy > 140.dp.toPx() && !horizontal && webView?.canScrollVertically(-1) != true) {
+                                        if (dy > 140.dp.toPx() && !horizontal && currentPageScrollY <= 0) {
                                             change.consume()
                                             pullRefreshing = true
                                             viewModel.reloadOrStop()
