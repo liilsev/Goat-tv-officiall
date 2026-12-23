@@ -130,6 +130,7 @@ class GeckoBrowserEngine(
 
             appContext = context.applicationContext
             runtime = GeckoRuntime.create(context.applicationContext, runtimeSettings)
+            runtime?.webExtensionController?.setPromptDelegate(extensionPromptDelegate)
             isReady = true
             postMain { listener.onRadarDiagnostic("Runtime ready • Installing Media Radar ext…") }
             installBuiltInMediaRadar()
@@ -160,7 +161,7 @@ class GeckoBrowserEngine(
                                 )
                             }
                         }
-                        postExtensionsList()
+                        refreshInstalledExtensions()
                         postMain {
                             listener.onRadarStatusChanged(true)
                             listener.onRadarDiagnostic("Ext v1.4 installed • Listening")
@@ -308,6 +309,58 @@ class GeckoBrowserEngine(
                 listener.onRadarDiagnostic("Ext v1.4 active • $total items detected")
                 listener.onMediaDetected(cleanDetected)
             }
+        }
+    }
+
+    private fun refreshInstalledExtensions() {
+        val controller = runtime?.webExtensionController ?: return
+        controller.list().accept(
+            { extensions ->
+                installedExtensions.clear()
+                extensions.forEach { extension -> installedExtensions[extension.id] = extension }
+                postExtensionsList()
+            },
+            { error ->
+                Log.w(TAG, "Could not restore installed extensions: " + error?.message)
+                postExtensionsList()
+            }
+        )
+    }
+
+    private val extensionPromptDelegate = object : WebExtensionController.PromptDelegate {
+        override fun onInstallPromptRequest(
+            extension: WebExtension,
+            permissions: Array<out String>,
+            origins: Array<out String>,
+            dataCollectionPermissions: Array<out String>
+        ): GeckoResult<WebExtension.PermissionPromptResponse> {
+            val result = GeckoResult<WebExtension.PermissionPromptResponse>()
+            postMain {
+                val activity = attachedView?.context?.let { findActivity(it) }
+                if (activity == null || activity.isFinishing) {
+                    result.complete(WebExtension.PermissionPromptResponse(false, false, false))
+                } else {
+                    val requested = buildList {
+                        permissions.forEach { add("Permission: " + it) }
+                        origins.forEach { add("Website access: " + it) }
+                        dataCollectionPermissions.forEach { add("Data collection: " + it) }
+                    }.ifEmpty { listOf("No additional permissions listed by GeckoView") }
+                    android.app.AlertDialog.Builder(activity)
+                        .setTitle("Install " + (extension.metaData.name ?: extension.id) + "?")
+                        .setMessage("Requested access: " + requested.joinToString(" • ") + ". Continue only if you trust this add-on.")
+                        .setNegativeButton("Cancel") { _, _ ->
+                            result.complete(WebExtension.PermissionPromptResponse(false, false, false))
+                        }
+                        .setPositiveButton("Install") { _, _ ->
+                            result.complete(WebExtension.PermissionPromptResponse(true, false, false))
+                        }
+                        .setOnCancelListener {
+                            result.complete(WebExtension.PermissionPromptResponse(false, false, false))
+                        }
+                        .show()
+                }
+            }
+            return result
         }
     }
 
@@ -934,16 +987,19 @@ class GeckoBrowserEngine(
             onResult("GeckoView engine is not active on this device")
             return
         }
-        controller.install(url).accept(
+        controller.install(url, WebExtensionController.INSTALLATION_METHOD_MANAGER).accept(
             { ext ->
                 if (ext != null) {
                     installedExtensions[ext.id] = ext
                     postExtensionsList()
-                    postMain { onResult("Installed ${ext.metaData.name ?: ext.id}") }
+                    postMain { onResult("Installed " + (ext.metaData.name ?: ext.id)) }
+                } else {
+                    postMain { onResult("Install failed: GeckoView returned no extension") }
                 }
             },
             { err ->
-                postMain { onResult("Install failed: ${err?.message ?: "Invalid XPI"}") }
+                Log.e(TAG, "WebExtension install failed for " + url, err)
+                postMain { onResult("Install failed: " + (err?.message ?: err?.javaClass?.simpleName ?: "Unknown GeckoView error")) }
             }
         )
     }
