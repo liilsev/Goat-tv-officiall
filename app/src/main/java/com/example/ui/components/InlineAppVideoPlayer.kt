@@ -8,6 +8,7 @@ import android.view.WindowManager
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -325,15 +327,21 @@ fun InlineAppVideoPlayer(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    if (preferSoftwareDecoder) "GOAT PLAYER • SW" else state.title,
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).padding(start = 7.dp)
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!isFullscreen) {
+                    Text(
+                        if (preferSoftwareDecoder) "GOAT PLAYER • SW" else state.title,
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(start = 7.dp)
+                    )
+                }
+                Row(
+                    modifier = if (isFullscreen) Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()) else Modifier,
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.End
+                ) {
                     Box {
                         TextButton(onClick = { showAspectMenu = true }) { Text(aspectMode, color = Color.White, maxLines = 1) }
                         DropdownMenu(expanded = showAspectMenu, onDismissRequest = { showAspectMenu = false }) {
