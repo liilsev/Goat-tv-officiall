@@ -962,8 +962,9 @@ class BrowserViewModel(
                                 val item = items.optJSONObject(i) ?: continue
                                 val versionObj = item.optJSONObject("current_version") ?: continue
                                 val file = versionObj.optJSONObject("file") ?: continue
-                                val installUrl = file.optString("url")
-                                if (!installUrl.startsWith("https://")) continue
+                                val rawInstallUrl = file.optString("url")
+                                val installUrl = if (rawInstallUrl.startsWith("/")) "https://addons.mozilla.org$rawInstallUrl" else rawInstallUrl
+                                if (!installUrl.startsWith("https://addons.mozilla.org/")) continue
                                 val summaryValue = item.opt("summary")
                                 val summary = when (summaryValue) {
                                     is JSONObject -> summaryValue.optString(item.optString("default_locale")).ifBlank {
