@@ -11,7 +11,7 @@ import android.webkit.CookieManager
 import androidx.core.content.FileProvider
 import com.example.data.BrowserRepository
 import com.example.data.DownloadEntity
-import com.yausername.youtubedl_android.FFmpeg
+import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.CancellationException
