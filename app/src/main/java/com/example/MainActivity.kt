@@ -227,6 +227,8 @@ class MainActivity : ComponentActivity() {
 fun GoatBrowserRoot(viewModel: BrowserViewModel) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val mozillaAddons by viewModel.mozillaAddons.collectAsStateWithLifecycle()
+    val mozillaSearching by viewModel.mozillaSearching.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val barAtTop by viewModel.barAtTop.collectAsStateWithLifecycle()
     val bottomBarVisible by viewModel.bottomBarVisible.collectAsStateWithLifecycle()
@@ -829,6 +831,9 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         isPrivate = activeTab.isPrivate,
                         onToggleExtension = viewModel::toggleExtension,
                         onInstallFromUrl = viewModel::installExtensionFromUrl,
+                        addons = mozillaAddons,
+                        isSearching = mozillaSearching,
+                        onSearchAddons = viewModel::searchMozillaAddons,
                         onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) }
                     )
 
