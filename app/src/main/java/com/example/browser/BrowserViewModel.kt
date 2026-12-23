@@ -411,6 +411,13 @@ class BrowserViewModel(
         }
     }
 
+    fun forceReload() {
+        val active = _uiState.value.activeTab ?: return
+        if (!active.isWebUrl || !engine.isReady) return
+        engine.reload(active.id)
+        updateTab(active.id) { it.copy(isLoading = true, progress = 0.15f) }
+    }
+
     fun toggleDesktopMode() {
         val active = _uiState.value.activeTab ?: return
         val next = !active.desktopMode
