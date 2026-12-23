@@ -1,5 +1,12 @@
 package com.example
 
+import com.example.media.PlaybackService
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
+import android.util.Rational
+import android.app.PictureInPictureParams
 import com.example.ui.designsystem.InsideGlass
 import com.example.ui.designsystem.GlassDock
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -113,12 +120,66 @@ class MainActivity : ComponentActivity() {
         viewModel.initialize(applicationContext, intent?.dataString)
         viewModel.openOverlayFromNotification(intent?.getStringExtra(BrowserNotifications.EXTRA_OPEN_OVERLAY))
 
+        PlaybackService.onToggle = {
+            viewModel.playback.value?.let { viewModel.setPlaying(!it.playing) }
+        }
+        lifecycleScope.launch {
+            combine(viewModel.playback, viewModel.backgroundPlay) { media, enabled -> media to enabled }
+                .collect { (media, enabled) ->
+                    if (media != null && enabled) {
+                        PlaybackService.show(this@MainActivity, media.title, media.playing)
+                    } else {
+                        PlaybackService.stop(this@MainActivity)
+                    }
+                }
+        }
+        lifecycleScope.launch {
+            combine(viewModel.playback, viewModel.pipOnLeave, viewModel.uiState) { _, _, _ -> canEnterPip() }
+                .distinctUntilChanged()
+                .collect { allowed ->
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        runCatching { setPictureInPictureParams(pipParams(allowed)) }
+                    }
+                }
+        }
+
         setContent {
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
             GoatBrowserTheme(themeMode = themeMode) {
                 GoatBrowserRoot(viewModel = viewModel)
             }
         }
+    }
+
+    /** Picture-in-picture only makes sense for a video that fills the screen. */
+    private fun canEnterPip() = viewModel.pipOnLeave.value &&
+        viewModel.playback.value?.playing == true &&
+        viewModel.uiState.value.isFullScreen
+
+    private fun pipParams(autoEnter: Boolean) = PictureInPictureParams.Builder()
+        .setAspectRatio(Rational(16, 9))
+        .apply { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setAutoEnterEnabled(autoEnter) }
+        .build()
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && canEnterPip()) {
+            runCatching { enterPictureInPictureMode(pipParams(false)) }
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Background playback off: pause when the app is left (also when the PiP window is closed).
+        if (!viewModel.backgroundPlay.value && !isChangingConfigurations) viewModel.setPlaying(false)
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) {
+            PlaybackService.stop(this)
+            PlaybackService.onToggle = null
+        }
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -140,6 +201,8 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val bottomBarOffsetDp by viewModel.bottomBarOffsetDp.collectAsStateWithLifecycle()
     val bottomBarVisible by viewModel.bottomBarVisible.collectAsStateWithLifecycle()
+    val pipOnLeave by viewModel.pipOnLeave.collectAsStateWithLifecycle()
+    val backgroundPlay by viewModel.backgroundPlay.collectAsStateWithLifecycle()
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
     val history by viewModel.history.collectAsStateWithLifecycle()
     val closedTabs by viewModel.closedTabs.collectAsStateWithLifecycle()
@@ -686,6 +749,10 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         onSetMediaAutoBadge = viewModel::setMediaAutoBadge,
                         onSetUseAppVideoPlayer = viewModel::setUseAppVideoPlayer,
                         onSetBottomBarOffset = viewModel::setBottomBarOffset,
+                        pipOnLeave = pipOnLeave,
+                        backgroundPlay = backgroundPlay,
+                        onSetPipOnLeave = viewModel::setPipOnLeave,
+                        onSetBackgroundPlay = viewModel::setBackgroundPlay,
                         onSetDefaultVideoQuality = viewModel::setDefaultVideoQuality,
                         onSetDefaultSubtitleFormat = viewModel::setDefaultSubtitleFormat,
                         onClearBrowsingData = viewModel::clearAllBrowsingData,

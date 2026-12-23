@@ -539,6 +539,7 @@ class GeckoBrowserEngine(
         // Native GeckoView MediaSession delegate — detects active playback even without JS/extension
         session.mediaSessionDelegate = object : MediaSession.Delegate {
             override fun onActivated(session: GeckoSession, mediaSession: MediaSession) {
+                mediaSessions[tabId] = mediaSession
                 if (!mediaRadarEnabled) return
                 val pageUrl = tabUrls[tabId].orEmpty()
                 postMain {
@@ -562,7 +563,22 @@ class GeckoBrowserEngine(
                 }
             }
 
+            override fun onPlay(session: GeckoSession, mediaSession: MediaSession) {
+                mediaSessions[tabId] = mediaSession
+                postMain { listener.onPlaybackChange(tabId, true) }
+            }
+
+            override fun onPause(session: GeckoSession, mediaSession: MediaSession) {
+                postMain { listener.onPlaybackChange(tabId, false) }
+            }
+
+            override fun onStop(session: GeckoSession, mediaSession: MediaSession) {
+                postMain { listener.onPlaybackChange(tabId, null) }
+            }
+
             override fun onDeactivated(session: GeckoSession, mediaSession: MediaSession) {
+                mediaSessions.remove(tabId)
+                postMain { listener.onPlaybackChange(tabId, null) }
                 // Keep previously detected items visible in Media Radar
             }
         }
@@ -719,7 +735,16 @@ class GeckoBrowserEngine(
         }
     }
 
+    private val mediaSessions = mutableMapOf<String, MediaSession>()
+
+    override fun setMediaPlaying(tabId: String, playing: Boolean) {
+        val media = mediaSessions[tabId] ?: return
+        if (playing) media.play() else media.pause()
+    }
+
     override fun closeSession(tabId: String) {
+        mediaSessions.remove(tabId)
+        postMain { listener.onPlaybackChange(tabId, null) }
         val session = sessions.remove(tabId)
         tabUrls.remove(tabId)
         lastBackState.remove(tabId)

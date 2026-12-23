@@ -43,6 +43,8 @@ data class BrowserPreferencesState(
     val telegramPairingCode: String = "",
     val useAppVideoPlayer: Boolean = false,
     val bottomBarOffsetDp: Int = 0,
+    val pipOnLeave: Boolean = false,
+    val backgroundPlay: Boolean = false,
 )
 
 class BrowserPreferences(private val context: Context) {
@@ -73,6 +75,8 @@ class BrowserPreferences(private val context: Context) {
         val TELEGRAM_PAIRING_CODE = stringPreferencesKey("telegram_pairing_code")
         val USE_APP_VIDEO_PLAYER = booleanPreferencesKey("use_app_video_player")
         val BOTTOM_BAR_OFFSET = intPreferencesKey("bottom_bar_offset_dp")
+        val PIP_ON_LEAVE = booleanPreferencesKey("pip_on_leave")
+        val BACKGROUND_PLAY = booleanPreferencesKey("background_play")
     }
 
     val stateFlow: Flow<BrowserPreferencesState> = context.goatPrefsStore.data.map { prefs ->
@@ -106,6 +110,8 @@ class BrowserPreferences(private val context: Context) {
             telegramPairingCode = prefs[Keys.TELEGRAM_PAIRING_CODE] ?: "",
             useAppVideoPlayer = prefs[Keys.USE_APP_VIDEO_PLAYER] ?: false,
             bottomBarOffsetDp = (prefs[Keys.BOTTOM_BAR_OFFSET] ?: 0).coerceIn(0, 48),
+            pipOnLeave = prefs[Keys.PIP_ON_LEAVE] ?: false,
+            backgroundPlay = prefs[Keys.BACKGROUND_PLAY] ?: false,
         )
     }
 
@@ -122,6 +128,8 @@ class BrowserPreferences(private val context: Context) {
     suspend fun setMediaAutoBadge(enabled: Boolean) = edit { it[Keys.MEDIA_AUTO_BADGE] = enabled }
     suspend fun setUseAppVideoPlayer(enabled: Boolean) = edit { it[Keys.USE_APP_VIDEO_PLAYER] = enabled }
     suspend fun setBottomBarOffset(value: Int) = edit { it[Keys.BOTTOM_BAR_OFFSET] = value.coerceIn(0, 48) }
+    suspend fun setPipOnLeave(enabled: Boolean) = edit { it[Keys.PIP_ON_LEAVE] = enabled }
+    suspend fun setBackgroundPlay(enabled: Boolean) = edit { it[Keys.BACKGROUND_PLAY] = enabled }
     suspend fun setDefaultVideoQuality(value: String) = edit { it[Keys.DEFAULT_VIDEO_QUALITY] = value }
     suspend fun setDefaultAudioFormat(value: String) = edit { it[Keys.DEFAULT_AUDIO_FORMAT] = value }
     suspend fun setDefaultSubtitleFormat(value: String) = edit { it[Keys.DEFAULT_SUB_FORMAT] = value }

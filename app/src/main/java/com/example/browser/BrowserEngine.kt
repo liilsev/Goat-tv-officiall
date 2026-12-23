@@ -20,6 +20,7 @@ interface SessionEventListener {
     fun onRadarStatusChanged(connected: Boolean) {}
     fun onRadarDiagnostic(status: String) {}
     fun onPageScroll(tabId: String, scrollDeltaY: Int) {}
+    fun onPlaybackChange(tabId: String, playing: Boolean?) {}
     fun onInlinePlayerSync(state: InlinePlayerState) {}
     fun onInlinePlayerClosed() {}
     fun onSearchEngineRedirected(fromUrl: String, toUrl: String) {}
@@ -61,6 +62,7 @@ interface BrowserEngine {
     fun clearFindInPage(tabId: String)
     fun createRenderView(context: Context): View?
     fun attachTabToView(tabId: String, view: View?)
+    fun setMediaPlaying(tabId: String, playing: Boolean) {}
     fun clearBrowsingData()
     fun shutdown()
 }

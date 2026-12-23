@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.PictureInPicture
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -469,6 +471,10 @@ fun SettingsSheet(
     onSetMediaAutoBadge: (Boolean) -> Unit,
     onSetUseAppVideoPlayer: (Boolean) -> Unit = {},
     onSetBottomBarOffset: (Int) -> Unit = {},
+    pipOnLeave: Boolean = false,
+    backgroundPlay: Boolean = false,
+    onSetPipOnLeave: (Boolean) -> Unit = {},
+    onSetBackgroundPlay: (Boolean) -> Unit = {},
     onSetDefaultVideoQuality: (String) -> Unit,
     onSetDefaultSubtitleFormat: (String) -> Unit,
     onClearBrowsingData: () -> Unit,
@@ -506,6 +512,16 @@ fun SettingsSheet(
                                 )
                             }
                         }
+                    }
+                }
+            }
+
+            // PLAYBACK
+            item {
+                LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(6.dp)) {
+                    Column {
+                        LiquidGlassToggleRow(Icons.Rounded.PictureInPicture, "Picture-in-Picture", "Keep a full-screen video floating when you leave", pipOnLeave, onSetPipOnLeave)
+                        LiquidGlassToggleRow(Icons.Rounded.Headphones, "Background Playback", "Keep audio playing with the screen off, where the site allows it", backgroundPlay, onSetBackgroundPlay)
                     }
                 }
             }

@@ -33,6 +33,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 
+data class Playback(val tabId: String, val title: String, val playing: Boolean)
+
 class BrowserViewModel(
     private val repository: BrowserRepository,
     private val preferences: BrowserPreferences,
@@ -63,6 +65,33 @@ class BrowserViewModel(
     val bottomBarOffsetDp: StateFlow<Int> = MutableStateFlow(0).also { out ->
         viewModelScope.launch { preferences.stateFlow.collect { out.value = it.bottomBarOffsetDp } }
     }
+    val pipOnLeave: StateFlow<Boolean> = MutableStateFlow(false).also { out ->
+        viewModelScope.launch { preferences.stateFlow.collect { out.value = it.pipOnLeave } }
+    }
+    val backgroundPlay: StateFlow<Boolean> = MutableStateFlow(false).also { out ->
+        viewModelScope.launch { preferences.stateFlow.collect { out.value = it.backgroundPlay } }
+    }
+    private val _playback = MutableStateFlow<Playback?>(null)
+    val playback: StateFlow<Playback?> = _playback.asStateFlow()
+
+    override fun onPlaybackChange(tabId: String, playing: Boolean?) {
+        val current = _playback.value
+        if (playing == null) {
+            if (current?.tabId == tabId) _playback.value = null
+            return
+        }
+        val tab = (_uiState.value.normalTabs + _uiState.value.privateTabs).firstOrNull { it.id == tabId }
+        val title = if (tab?.isPrivate == true) "Private media" else tab?.title.orEmpty().ifBlank { "Playing media" }
+        _playback.value = Playback(tabId, title, playing)
+    }
+
+    fun setPlaying(playing: Boolean) {
+        _playback.value?.let { engine.setMediaPlaying(it.tabId, playing) }
+    }
+
+    fun setPipOnLeave(enabled: Boolean) { viewModelScope.launch { preferences.setPipOnLeave(enabled) } }
+    fun setBackgroundPlay(enabled: Boolean) { viewModelScope.launch { preferences.setBackgroundPlay(enabled) } }
+
     private val _bottomBarVisible = MutableStateFlow(true)
     val bottomBarVisible: StateFlow<Boolean> = _bottomBarVisible.asStateFlow()
 
