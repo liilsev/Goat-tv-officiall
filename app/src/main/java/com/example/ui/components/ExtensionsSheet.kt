@@ -43,6 +43,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.browser.ExtensionEntry
+import com.example.browser.MozillaAddon
 import com.example.ui.designsystem.GlassShapes
 import com.example.ui.designsystem.LiquidGlassBadge
 import com.example.ui.designsystem.LiquidGlassCard
@@ -56,10 +57,14 @@ fun ExtensionsSheet(
     isPrivate: Boolean,
     onToggleExtension: (String, Boolean) -> Unit,
     onInstallFromUrl: (String) -> Unit,
+    addons: List<MozillaAddon>,
+    isSearching: Boolean,
+    onSearchAddons: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val palette = LocalGlassPalette.current
     var xpiUrl by remember { mutableStateOf("") }
+    var storeQuery by remember { mutableStateOf("uBlock Origin") }
 
     LiquidGlassSheetContainer(isPrivate = isPrivate) {
         Column(
@@ -86,6 +91,60 @@ fun ExtensionsSheet(
                     onClick = onDismiss,
                     showSurface = true
                 )
+            }
+
+            // Official Mozilla Add-ons catalog
+            LiquidGlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(12.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "MOZILLA FIREFOX ADD-ONS",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.accentBright
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = storeQuery,
+                            onValueChange = { storeQuery = it },
+                            placeholder = { Text("Search extensions") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(
+                            enabled = !isSearching,
+                            onClick = { onSearchAddons(storeQuery) },
+                            colors = ButtonDefaults.buttonColors(containerColor = palette.accent)
+                        ) { Text(if (isSearching) "Searching…" else "Search") }
+                    }
+                    Text(
+                        "Only Mozilla-signed XPI packages are installable. Some Firefox extensions or APIs may not work in GeckoView.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textSecondary
+                    )
+                    addons.forEach { addon ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(addon.name, color = palette.textPrimary, style = MaterialTheme.typography.titleSmall)
+                                Text(addon.summary, color = palette.textSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                                Text("v${addon.version}", color = palette.textTertiary, style = MaterialTheme.typography.labelSmall)
+                            }
+                            Button(
+                                onClick = { onInstallFromUrl(addon.installUrl) },
+                                colors = ButtonDefaults.buttonColors(containerColor = palette.accent)
+                            ) { Text("Add") }
+                        }
+                    }
+                }
             }
 
             // Install .xpi URL row
