@@ -1,4 +1,5 @@
 name: Build Goat Android APK
+# Rebuild after the GeckoView and yt-dlp integration fixes.
 
 on:
   push:
