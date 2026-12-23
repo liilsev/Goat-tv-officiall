@@ -1,5 +1,6 @@
 package com.example
 
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.ui.layout.layout
 import com.example.ui.components.LinkMenu
@@ -520,7 +521,10 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                 ) {
                     Box(
                         // The home content itself stays clear of the system bars.
-                        modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(statusInsets.asPaddingValues())
+                            .padding(navigationInsets.asPaddingValues()),
                         contentAlignment = Alignment.TopCenter
                     ) {
                         BrowserHomeScreen(
