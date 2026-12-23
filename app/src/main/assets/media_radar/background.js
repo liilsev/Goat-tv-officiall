@@ -370,8 +370,9 @@
     const cleanUrl = normalizeYouTubeUrl(rawUrl);
     const meta = extractYouTubeMeta(cleanUrl, contentType);
     if (!meta || meta.isAd || !meta.category) return null;
-    // Prefer clen= total size over chunk Content-Length for YouTube byte-range streams
-    const sizeBytes = meta.clen > 0 ? meta.clen : (fallbackSize > 0 ? fallbackSize : -1);
+    // YouTube Content-Length may describe only one byte-range chunk, not the full media.
+    // Trust clen= when present; otherwise keep size unknown instead of filtering a valid stream.
+    const sizeBytes = meta.clen > 0 ? meta.clen : -1;
     if (meta.category === "VIDEO" && sizeBytes > 0 && sizeBytes < MIN_VIDEO_BYTES) return null;
     if (meta.category === "AUDIO" && sizeBytes > 0 && sizeBytes < MIN_AUDIO_BYTES) return null;
 
