@@ -1,5 +1,6 @@
 package com.example.ui.designsystem
 
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.graphics.Outline
@@ -154,66 +155,64 @@ fun InsideGlass(inside: Boolean, content: @Composable () -> Unit) {
  */
 @Composable
 fun GlassDock(height: Dp, pageColor: Color, atTop: Boolean, modifier: Modifier = Modifier) {
-    val palette = LocalGlassPalette.current
     val backdrop = LocalGlassBackdrop.current
-    val corner = 24.dp
-    val shape = remember(atTop) { InwardCornerShape(corner, atTop) }
+    val fade = 18.dp
+    val corner = 10.dp
     var origin by remember { mutableStateOf(Offset.Zero) }
     Box(
         modifier = modifier
             .fillMaxWidth()
-            // The curved corners stick out past the bar, over the edge of the page.
-            .height(height + corner)
-            .clip(shape)
+            // The extra height is the soft fade that reaches over the edge of the page.
+            .height(height + fade)
             .onGloballyPositioned { origin = it.positionInRoot() }
             .drawBehind {
-                drawRect(pageColor)
+                val edge = fade.toPx()
+                val r = corner.toPx()
+                val w = size.width
+                val h = size.height
+                // Everything is described for a bottom bar and mirrored for a top bar.
+                fun y(value: Float) = if (atTop) h - value else value
+                val panelTop = if (atTop) 0f else edge
+                val panelBottom = if (atTop) h - edge else h
+
+                drawRect(pageColor, Offset(0f, panelTop), Size(w, panelBottom - panelTop))
                 backdrop?.layer?.let { layer ->
-                    translate(
-                        backdrop.origin.x - origin.x,
-                        // Sample the page edge next to the panel: below it at the top, above it at the bottom.
-                        backdrop.origin.y - origin.y + (size.height - corner.toPx()) * if (atTop) -1 else 1
-                    ) {
-                        drawLayer(layer)
+                    clipRect(top = panelTop, bottom = panelBottom) {
+                        translate(
+                            backdrop.origin.x - origin.x,
+                            // Sample the page edge next to the panel.
+                            backdrop.origin.y - origin.y + (h - edge) * if (atTop) -1 else 1
+                        ) {
+                            drawLayer(layer)
+                        }
                     }
                 }
-                drawRect(pageColor.copy(alpha = 0.55f))
-                drawRect(
-                    Brush.verticalGradient(
-                        listOf(Color.White.copy(alpha = 0.14f), Color.Transparent),
-                        endY = size.height * 0.6f
-                    )
-                )
-            }
-            .border(
-                1.dp,
-                Brush.verticalGradient(
-                    if (atTop) listOf(Color.Transparent, palette.specularTopLeft)
-                    else listOf(palette.specularTopLeft, Color.Transparent)
-                ),
-                shape
-            )
-    )
-}
+                drawRect(pageColor.copy(alpha = 0.55f), Offset(0f, panelTop), Size(w, panelBottom - panelTop))
 
-/** A panel whose page-facing corners curve inward, so the website looks rounded. */
-private class InwardCornerShape(private val corner: Dp, private val atTop: Boolean) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val r = with(density) { corner.toPx() }
-        val w = size.width
-        // Drawn for a bottom bar, then mirrored vertically for a top bar.
-        fun y(value: Float) = if (atTop) size.height - value else value
-        val path = Path().apply {
-            moveTo(0f, y(0f))
-            cubicTo(0f, y(r * 0.55f), r * 0.45f, y(r), r, y(r))
-            lineTo(w - r, y(r))
-            cubicTo(w - r * 0.45f, y(r), w, y(r * 0.55f), w, y(0f))
-            lineTo(w, y(size.height))
-            lineTo(0f, y(size.height))
-            close()
-        }
-        return Outline.Generic(path)
-    }
+                // No outline: the page melts into the panel, and the panel into the system bar.
+                fun fadeBand(from: Float, to: Float, start: Color, end: Color) = drawRect(
+                    Brush.verticalGradient(listOf(start, end), startY = from, endY = to),
+                    Offset(0f, minOf(from, to)),
+                    Size(w, kotlin.math.abs(to - from))
+                )
+                val clear = pageColor.copy(alpha = 0f)
+                fadeBand(y(0f), y(edge), clear, pageColor)
+                fadeBand(y(edge), y(edge * 2f), pageColor, clear)
+                fadeBand(y(h - edge), y(h), clear, pageColor)
+
+                // Small inward corners.
+                for (left in listOf(true, false)) {
+                    fun x(value: Float) = if (left) value else w - value
+                    val wedge = Path().apply {
+                        moveTo(x(0f), y(edge - r))
+                        cubicTo(x(0f), y(edge - r * 0.45f), x(r * 0.45f), y(edge), x(r), y(edge))
+                        lineTo(x(0f), y(edge))
+                        close()
+                    }
+                    drawPath(wedge, pageColor)
+                }
+            }
+    )
 }
 
 /** True for surfaces nested in a sheet or card, which only need a faint clear tint. */
