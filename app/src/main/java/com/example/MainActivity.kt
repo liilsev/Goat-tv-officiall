@@ -133,14 +133,12 @@ class MainActivity : ComponentActivity() {
         viewModel.initialize(applicationContext, intent?.dataString)
         viewModel.openOverlayFromNotification(intent?.getStringExtra(BrowserNotifications.EXTRA_OPEN_OVERLAY))
 
-        PlaybackService.onToggle = {
-            viewModel.playback.value?.let { viewModel.setPlaying(!it.playing) }
-        }
+        PlaybackService.onCommand = viewModel::sendMediaCommand
         lifecycleScope.launch {
             combine(viewModel.playback, viewModel.backgroundPlay) { media, enabled -> media to enabled }
                 .collect { (media, enabled) ->
                     if (media != null && enabled) {
-                        PlaybackService.show(this@MainActivity, media.title, media.playing)
+                        PlaybackService.show(this@MainActivity, media)
                     } else {
                         PlaybackService.stop(this@MainActivity)
                     }
@@ -192,7 +190,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         if (isFinishing) {
             PlaybackService.stop(this)
-            PlaybackService.onToggle = null
+            PlaybackService.onCommand = null
         }
         super.onDestroy()
     }

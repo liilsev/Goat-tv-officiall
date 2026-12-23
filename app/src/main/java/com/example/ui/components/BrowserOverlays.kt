@@ -521,7 +521,7 @@ fun SettingsSheet(
                 LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(6.dp)) {
                     Column {
                         LiquidGlassToggleRow(Icons.Rounded.PictureInPicture, "Picture-in-Picture", "Keep a full-screen video floating when you leave", pipOnLeave, onSetPipOnLeave)
-                        LiquidGlassToggleRow(Icons.Rounded.Headphones, "Background Playback", "Keep audio playing with the screen off, where the site allows it", backgroundPlay, onSetBackgroundPlay)
+                        LiquidGlassToggleRow(Icons.Rounded.Headphones, "Background Playback & Player", "Screen-off audio with thumbnail player controls", backgroundPlay, onSetBackgroundPlay)
                     }
                 }
             }

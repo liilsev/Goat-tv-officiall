@@ -33,7 +33,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 
-data class Playback(val tabId: String, val title: String, val playing: Boolean)
+data class Playback(
+    val tabId: String,
+    val playing: Boolean,
+    val info: MediaInfo,
+    val position: MediaPosition,
+)
 
 class BrowserViewModel(
     private val repository: BrowserRepository,
@@ -74,26 +79,48 @@ class BrowserViewModel(
     private val _playback = MutableStateFlow<Playback?>(null)
     val playback: StateFlow<Playback?> = _playback.asStateFlow()
 
+    private val mediaInfo = mutableMapOf<String, MediaInfo>()
+    private val mediaPositions = mutableMapOf<String, MediaPosition>()
+
     override fun onPlaybackChange(tabId: String, playing: Boolean?) {
-        val current = _playback.value
         if (playing == null) {
-            if (current?.tabId == tabId) _playback.value = null
+            mediaInfo.remove(tabId)
+            mediaPositions.remove(tabId)
+            if (_playback.value?.tabId == tabId) _playback.value = null
             return
         }
-        val tab = (_uiState.value.normalTabs + _uiState.value.privateTabs).firstOrNull { it.id == tabId }
-        val title = if (tab?.isPrivate == true) "Private media" else tab?.title.orEmpty().ifBlank { "Playing media" }
-        _playback.value = Playback(tabId, title, playing)
+        _playback.value = Playback(tabId, playing, shownInfo(tabId), mediaPositions[tabId] ?: MediaPosition())
     }
+
+    override fun onPlaybackInfo(tabId: String, info: MediaInfo) {
+        mediaInfo[tabId] = info
+        _playback.value?.takeIf { it.tabId == tabId }?.let { _playback.value = it.copy(info = shownInfo(tabId)) }
+    }
+
+    override fun onPlaybackPosition(tabId: String, position: MediaPosition) {
+        mediaPositions[tabId] = position
+        _playback.value?.takeIf { it.tabId == tabId }?.let { _playback.value = it.copy(position = position) }
+    }
+
+    /** Private tabs never put titles or thumbnails on the lock screen. */
+    private fun shownInfo(tabId: String): MediaInfo {
+        val tab = (_uiState.value.normalTabs + _uiState.value.privateTabs).firstOrNull { it.id == tabId }
+        if (tab?.isPrivate == true) return MediaInfo(title = "Private media")
+        val info = mediaInfo[tabId] ?: MediaInfo()
+        return info.copy(title = info.title.ifBlank { tab?.title.orEmpty().ifBlank { "Playing media" } })
+    }
+
+    fun sendMediaCommand(command: MediaCommand, seekMs: Long = 0L) {
+        _playback.value?.let { engine.sendMediaCommand(it.tabId, command, seekMs) }
+    }
+
+    fun setPlaying(playing: Boolean) = sendMediaCommand(if (playing) MediaCommand.PLAY else MediaCommand.PAUSE)
 
     private val _appOpenRequest = MutableStateFlow<AppOpenRequest?>(null)
     val appOpenRequest: StateFlow<AppOpenRequest?> = _appOpenRequest.asStateFlow()
 
     override fun onOpenInAppRequested(request: AppOpenRequest) { _appOpenRequest.value = request }
     fun dismissAppOpenRequest() { _appOpenRequest.value = null }
-
-    fun setPlaying(playing: Boolean) {
-        _playback.value?.let { engine.setMediaPlaying(it.tabId, playing) }
-    }
 
     fun setPipOnLeave(enabled: Boolean) { viewModelScope.launch { preferences.setPipOnLeave(enabled) } }
     fun setBackgroundPlay(enabled: Boolean) { viewModelScope.launch { preferences.setBackgroundPlay(enabled) } }

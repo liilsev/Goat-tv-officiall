@@ -568,6 +568,16 @@ class GeckoBrowserEngine(
                 mediaSession: MediaSession,
                 meta: MediaSession.Metadata
             ) {
+                fun publish(artwork: android.graphics.Bitmap?) = postMain {
+                    listener.onPlaybackInfo(
+                        tabId,
+                        MediaInfo(meta.title.orEmpty(), meta.artist.orEmpty(), meta.album.orEmpty(), artwork)
+                    )
+                }
+                publish(null)
+                // The thumbnail loads separately and is sent again once it arrives.
+                meta.artwork?.getBitmap(512)?.accept({ bitmap -> if (bitmap != null) publish(bitmap) }, { })
+
                 if (!mediaRadarEnabled) return
                 val pageUrl = tabUrls[tabId].orEmpty()
                 val title = listOfNotNull(meta.title, meta.artist).filter { it.isNotBlank() }.joinToString(" — ")
@@ -577,6 +587,17 @@ class GeckoBrowserEngine(
                     // Trigger an immediate extension rescan while playback metadata is live
                     rescanMedia()
                 }
+            }
+
+            override fun onPositionState(
+                session: GeckoSession,
+                mediaSession: MediaSession,
+                state: MediaSession.PositionState
+            ) {
+                // Live streams report an infinite duration: leave the seek bar out for them.
+                val duration = if (state.duration.isFinite()) (state.duration * 1000).toLong() else 0L
+                val position = MediaPosition(duration, (state.position * 1000).toLong(), state.playbackRate.toFloat())
+                postMain { listener.onPlaybackPosition(tabId, position) }
             }
 
             override fun onPlay(session: GeckoSession, mediaSession: MediaSession) {
@@ -768,9 +789,16 @@ class GeckoBrowserEngine(
 
     private val mediaSessions = mutableMapOf<String, MediaSession>()
 
-    override fun setMediaPlaying(tabId: String, playing: Boolean) {
+    override fun sendMediaCommand(tabId: String, command: MediaCommand, seekMs: Long) {
         val media = mediaSessions[tabId] ?: return
-        if (playing) media.play() else media.pause()
+        when (command) {
+            MediaCommand.PLAY -> media.play()
+            MediaCommand.PAUSE -> media.pause()
+            MediaCommand.NEXT -> media.nextTrack()
+            MediaCommand.PREVIOUS -> media.previousTrack()
+            MediaCommand.SEEK -> media.seekTo(seekMs / 1000.0, false)
+            MediaCommand.STOP -> media.stop()
+        }
     }
 
     override fun closeSession(tabId: String) {

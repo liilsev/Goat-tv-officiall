@@ -22,6 +22,8 @@ interface SessionEventListener {
     fun onPageScroll(tabId: String, scrollDeltaY: Int) {}
     fun onPlaybackChange(tabId: String, playing: Boolean?) {}
     fun onOpenInAppRequested(request: AppOpenRequest) {}
+    fun onPlaybackInfo(tabId: String, info: MediaInfo) {}
+    fun onPlaybackPosition(tabId: String, position: MediaPosition) {}
     fun onInlinePlayerSync(state: InlinePlayerState) {}
     fun onInlinePlayerClosed() {}
     fun onSearchEngineRedirected(fromUrl: String, toUrl: String) {}
@@ -36,6 +38,18 @@ interface SessionEventListener {
         onResult(null)
     }
 }
+
+/** What the page says it is playing. */
+data class MediaInfo(
+    val title: String = "",
+    val artist: String = "",
+    val album: String = "",
+    val artwork: android.graphics.Bitmap? = null,
+)
+
+data class MediaPosition(val durationMs: Long = 0L, val positionMs: Long = 0L, val speed: Float = 1f)
+
+enum class MediaCommand { PLAY, PAUSE, NEXT, PREVIOUS, SEEK, STOP }
 
 interface BrowserEngine {
     val isReady: Boolean
@@ -63,7 +77,7 @@ interface BrowserEngine {
     fun clearFindInPage(tabId: String)
     fun createRenderView(context: Context): View?
     fun attachTabToView(tabId: String, view: View?)
-    fun setMediaPlaying(tabId: String, playing: Boolean) {}
+    fun sendMediaCommand(tabId: String, command: MediaCommand, seekMs: Long = 0L) {}
     fun clearBrowsingData()
     fun shutdown()
 }
