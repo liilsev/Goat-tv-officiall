@@ -1,5 +1,8 @@
 package com.example.ui.theme
 
+import com.example.ui.designsystem.styled
+import com.example.ui.designsystem.CornerStyle
+import com.example.ui.designsystem.GlassStyle
 import com.example.ui.designsystem.themed
 import com.example.ui.designsystem.LocalColorTheme
 import com.example.ui.designsystem.ColorTheme
@@ -59,6 +62,8 @@ private val GoatLightColorScheme = lightColorScheme(
 fun GoatBrowserTheme(
     themeMode: ThemeMode = ThemeMode.DARK,
     colorTheme: ColorTheme = ColorTheme.PURPLE,
+    glassStyle: GlassStyle = GlassStyle.CLEAR,
+    cornerStyle: CornerStyle = CornerStyle.ROUND,
     content: @Composable () -> Unit
 ) {
     val useDark = when (themeMode) {
@@ -67,6 +72,7 @@ fun GoatBrowserTheme(
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
     val glassPalette = (if (useDark) DarkGlassPalette else LightGlassPalette).themed(colorTheme)
+        .styled(glassStyle, cornerStyle)
     val colorScheme = (if (useDark) GoatDarkColorScheme else GoatLightColorScheme).copy(
         primary = glassPalette.accent,
         secondary = glassPalette.accentBright,

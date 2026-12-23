@@ -47,6 +47,8 @@ data class GlassPalette(
     /** Degrees to rotate the wallpaper colors so it matches the accent. */
     val wallpaperHue: Float = 0f,
     val allowWallpaper: Boolean = true,
+    val glassStyle: GlassStyle = GlassStyle.CLEAR,
+    val cornerStyle: CornerStyle = CornerStyle.ROUND,
 )
 
 val DarkGlassPalette = GlassPalette(
@@ -165,3 +167,36 @@ fun GlassPalette.themed(theme: ColorTheme): GlassPalette {
 }
 
 val LocalColorTheme = staticCompositionLocalOf { ColorTheme.PURPLE }
+
+/** How the glass itself looks: blur, tint and highlights. */
+enum class GlassStyle(val label: String) {
+    CLEAR("Clear"),
+    FROSTED("Frosted"),
+    TINTED("Tinted"),
+    LIQUID("Liquid"),
+    SOLID("Solid"),
+}
+
+/** Corner roundness, as a fraction of the designed radius. */
+enum class CornerStyle(val label: String, val scale: Float) {
+    ROUND("Round", 1f),
+    SOFT("Soft", 0.55f),
+    SHARP("Sharp", 0.15f),
+}
+
+fun GlassPalette.styled(glass: GlassStyle, corners: CornerStyle): GlassPalette {
+    val styled = when (glass) {
+        GlassStyle.FROSTED -> copy(blurRadius = 48.dp)
+        GlassStyle.LIQUID -> copy(
+            blurRadius = 14.dp,
+            specularTopLeft = Color.White,
+            specularBottomRight = Color.White.copy(alpha = if (isDark) 0.6f else 1f),
+        )
+        GlassStyle.SOLID -> copy(
+            glassFillPrimary = lerp(backgroundBase, textPrimary, 0.07f),
+            glassFillElevated = lerp(backgroundBase, textPrimary, 0.11f),
+        )
+        else -> this
+    }
+    return styled.copy(glassStyle = glass, cornerStyle = corners)
+}

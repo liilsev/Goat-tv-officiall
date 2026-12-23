@@ -1,5 +1,7 @@
 package com.example.browser
 
+import com.example.ui.designsystem.CornerStyle
+import com.example.ui.designsystem.GlassStyle
 import com.example.ui.designsystem.ColorTheme
 import android.content.Context
 import android.net.Uri
@@ -148,6 +150,15 @@ class BrowserViewModel(
         viewModelScope.launch { preferences.stateFlow.collect { out.value = it.colorTheme } }
     }
     fun setColorTheme(theme: ColorTheme) { viewModelScope.launch { preferences.setColorTheme(theme) } }
+
+    val glassStyle: StateFlow<GlassStyle> = MutableStateFlow(GlassStyle.CLEAR).also { out ->
+        viewModelScope.launch { preferences.stateFlow.collect { out.value = it.glassStyle } }
+    }
+    val cornerStyle: StateFlow<CornerStyle> = MutableStateFlow(CornerStyle.ROUND).also { out ->
+        viewModelScope.launch { preferences.stateFlow.collect { out.value = it.cornerStyle } }
+    }
+    fun setGlassStyle(style: GlassStyle) { viewModelScope.launch { preferences.setGlassStyle(style) } }
+    fun setCornerStyle(style: CornerStyle) { viewModelScope.launch { preferences.setCornerStyle(style) } }
 
     val themeMode: StateFlow<ThemeMode> = MutableStateFlow(ThemeMode.DARK).also { out ->
         viewModelScope.launch {

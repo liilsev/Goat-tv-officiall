@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import com.example.ui.designsystem.CornerStyle
+import com.example.ui.designsystem.GlassStyle
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import com.example.ui.designsystem.ColorTheme
@@ -465,6 +467,8 @@ fun SettingsSheet(
     onSetThemeMode: (ThemeMode) -> Unit,
     colorTheme: ColorTheme = ColorTheme.PURPLE,
     onSetColorTheme: (ColorTheme) -> Unit = {},
+    onSetGlassStyle: (GlassStyle) -> Unit = {},
+    onSetCornerStyle: (CornerStyle) -> Unit = {},
     onSetSearchEngine: (SearchEngine) -> Unit,
     onSetTrackingProtection: (Boolean) -> Unit,
     onSetBlockThirdPartyCookies: (Boolean) -> Unit,
@@ -551,6 +555,21 @@ fun SettingsSheet(
                                 }
                                 repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                             }
+                        Text("Glass style", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
+                        GlassStyle.entries.chunked(3).forEach { row ->
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                row.forEach { style ->
+                                    LiquidGlassChip(style.label, palette.glassStyle == style, { onSetGlassStyle(style) }, modifier = Modifier.weight(1f))
+                                }
+                                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                        Text("Corners", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CornerStyle.entries.forEach { style ->
+                                LiquidGlassChip(style.label, palette.cornerStyle == style, { onSetCornerStyle(style) }, modifier = Modifier.weight(1f))
+                            }
+                        }
                         }
                     }
                 }

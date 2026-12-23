@@ -1,5 +1,7 @@
 package com.example.data
 
+import com.example.ui.designsystem.CornerStyle
+import com.example.ui.designsystem.GlassStyle
 import com.example.ui.designsystem.ColorTheme
 import android.content.Context
 import androidx.datastore.core.DataStore
@@ -21,6 +23,8 @@ private val Context.goatPrefsStore: DataStore<Preferences> by preferencesDataSto
 data class BrowserPreferencesState(
     val themeMode: ThemeMode = ThemeMode.DARK,
     val colorTheme: ColorTheme = ColorTheme.PURPLE,
+    val glassStyle: GlassStyle = GlassStyle.CLEAR,
+    val cornerStyle: CornerStyle = CornerStyle.ROUND,
     val searchEngine: SearchEngine = SearchEngine.GOAT_SEARCH,
     val trackingProtectionEnabled: Boolean = true,
     val javaScriptEnabled: Boolean = true,
@@ -54,6 +58,8 @@ class BrowserPreferences(private val context: Context) {
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val COLOR_THEME = stringPreferencesKey("color_theme")
+        val GLASS_STYLE = stringPreferencesKey("glass_style")
+        val CORNER_STYLE = stringPreferencesKey("corner_style")
         val SEARCH_ENGINE = stringPreferencesKey("search_engine")
         val TRACKING_PROTECTION = booleanPreferencesKey("tracking_protection")
         val JAVASCRIPT_ENABLED = booleanPreferencesKey("javascript_enabled")
@@ -90,6 +96,8 @@ class BrowserPreferences(private val context: Context) {
         BrowserPreferencesState(
             themeMode = theme,
             colorTheme = ColorTheme.entries.firstOrNull { it.name == prefs[Keys.COLOR_THEME] } ?: ColorTheme.PURPLE,
+            glassStyle = GlassStyle.entries.firstOrNull { it.name == prefs[Keys.GLASS_STYLE] } ?: GlassStyle.CLEAR,
+            cornerStyle = CornerStyle.entries.firstOrNull { it.name == prefs[Keys.CORNER_STYLE] } ?: CornerStyle.ROUND,
             searchEngine = engine,
             trackingProtectionEnabled = prefs[Keys.TRACKING_PROTECTION] ?: true,
             javaScriptEnabled = prefs[Keys.JAVASCRIPT_ENABLED] ?: true,
@@ -120,6 +128,8 @@ class BrowserPreferences(private val context: Context) {
     }
 
     suspend fun setColorTheme(theme: ColorTheme) = edit { it[Keys.COLOR_THEME] = theme.name }
+    suspend fun setGlassStyle(style: GlassStyle) = edit { it[Keys.GLASS_STYLE] = style.name }
+    suspend fun setCornerStyle(style: CornerStyle) = edit { it[Keys.CORNER_STYLE] = style.name }
     suspend fun setThemeMode(mode: ThemeMode) = edit { it[Keys.THEME_MODE] = mode.name }
     suspend fun setSearchEngine(@Suppress("UNUSED_PARAMETER") engine: SearchEngine) = edit { it[Keys.SEARCH_ENGINE] = SearchEngine.GOAT_SEARCH.id }
     suspend fun setTrackingProtection(enabled: Boolean) = edit { it[Keys.TRACKING_PROTECTION] = enabled }

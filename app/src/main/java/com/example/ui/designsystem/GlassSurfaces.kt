@@ -1,5 +1,8 @@
 package com.example.ui.designsystem
 
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -349,6 +352,8 @@ fun Modifier.liquidGlass(
     borderWidth: Dp = 1.dp,
 ): Modifier {
     val palette = LocalGlassPalette.current
+    @Suppress("NAME_SHADOWING")
+    val shape = shape.withCorners(palette.cornerStyle.scale)
     val backdrop = LocalGlassBackdrop.current
     val nested = LocalInsideGlass.current
     val overBlur = LocalOverBlurredPage.current
@@ -363,9 +368,11 @@ fun Modifier.liquidGlass(
             coordinates?.let { if (it.isAttached) origin = it.positionInRoot() }
         } while (now - start < 800_000_000L)
     }
-    val fill = when {
+    val style = palette.glassStyle
+    val baseFill = when {
         // Inside another glass surface: a faint clear sheet is enough.
         nested -> Color.White.copy(alpha = if (palette.isDark) 0.07f else 0.40f)
+        style == GlassStyle.SOLID -> if (elevated) palette.glassFillElevated else palette.glassFillPrimary
         // Over the backdrop: real blur, so the tint can stay very light.
         blurred && palette.isDark -> Color.Black.copy(alpha = if (elevated) 0.32f else 0.16f)
         blurred -> Color.White.copy(alpha = if (elevated) 0.55f else 0.34f)
@@ -373,7 +380,22 @@ fun Modifier.liquidGlass(
         elevated -> palette.glassFillElevated
         else -> palette.glassFillPrimary
     }
-    val sheen = Color.White.copy(alpha = if (palette.isDark) 0.08f else 0.22f)
+    val fill = when (style) {
+        GlassStyle.FROSTED -> if (nested) baseFill else
+            lerp(baseFill, Color.White, if (palette.isDark) 0.14f else 0.3f)
+                .copy(alpha = (baseFill.alpha + 0.12f).coerceAtMost(1f))
+        GlassStyle.TINTED ->
+            lerp(baseFill, palette.accent, 0.45f).copy(alpha = (baseFill.alpha + 0.10f).coerceAtMost(1f))
+        GlassStyle.LIQUID -> baseFill.copy(alpha = baseFill.alpha * 0.6f)
+        else -> baseFill
+    }
+    val sheen = Color.White.copy(
+        alpha = when (style) {
+            GlassStyle.SOLID -> 0f
+            GlassStyle.LIQUID -> if (palette.isDark) 0.22f else 0.5f
+            else -> if (palette.isDark) 0.08f else 0.22f
+        }
+    )
     val topBorder = when {
         isPrivate && accented -> palette.privateAccent.copy(alpha = 0.72f)
         accented -> palette.accentBright.copy(alpha = 0.75f)
@@ -415,7 +437,7 @@ fun Modifier.liquidGlass(
             drawRect(Brush.verticalGradient(listOf(sheen, Color.Transparent), endY = size.height * 0.55f))
         }
         .border(
-            width = borderWidth,
+            width = if (style == GlassStyle.LIQUID) borderWidth * 1.8f else borderWidth,
             brush = Brush.linearGradient(
                 colors = listOf(
                     topBorder,
@@ -905,4 +927,15 @@ private fun hueRotation(degrees: Float): ColorFilter {
             )
         )
     )
+}
+
+/** Scales a rounded shape's corners; pills and circles follow too. */
+private fun Shape.withCorners(scale: Float): Shape {
+    if (scale == 1f || this !is CornerBasedShape) return this
+    fun scaled(size: CornerSize) = object : CornerSize {
+        override fun toPx(shapeSize: Size, density: Density): Float =
+            // A pill's radius is huge, so clamp it to half the height before scaling.
+            minOf(size.toPx(shapeSize, density), shapeSize.minDimension / 2f) * scale
+    }
+    return copy(scaled(topStart), scaled(topEnd), scaled(bottomEnd), scaled(bottomStart))
 }

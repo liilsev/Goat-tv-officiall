@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.ui.designsystem.styled
 import com.example.ui.designsystem.themed
 import com.example.ui.designsystem.LocalColorTheme
 import androidx.compose.foundation.layout.asPaddingValues
@@ -163,7 +164,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
             val colorTheme by viewModel.colorTheme.collectAsStateWithLifecycle()
-            GoatBrowserTheme(themeMode = themeMode, colorTheme = colorTheme) {
+            val glassStyle by viewModel.glassStyle.collectAsStateWithLifecycle()
+            val cornerStyle by viewModel.cornerStyle.collectAsStateWithLifecycle()
+            GoatBrowserTheme(
+                themeMode = themeMode,
+                colorTheme = colorTheme,
+                glassStyle = glassStyle,
+                cornerStyle = cornerStyle
+            ) {
                 GoatBrowserRoot(viewModel = viewModel)
             }
         }
@@ -262,8 +270,8 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
     val barColor = if (barAtTop) pageTopColor else pageBottomColor
     val barPalette = when {
         !showsWebPage || sampled == null -> palette
-        barColor.luminance() > 0.45f -> LightGlassPalette.themed(colorTheme)
-        else -> DarkGlassPalette.themed(colorTheme)
+        barColor.luminance() > 0.45f -> LightGlassPalette.themed(colorTheme).styled(palette.glassStyle, palette.cornerStyle)
+        else -> DarkGlassPalette.themed(colorTheme).styled(palette.glassStyle, palette.cornerStyle)
     }
 
     // Synchronize Android system bars with the colors of the page on screen.
@@ -865,6 +873,8 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         onSetThemeMode = viewModel::setThemeMode,
                         colorTheme = colorTheme,
                         onSetColorTheme = viewModel::setColorTheme,
+                        onSetGlassStyle = viewModel::setGlassStyle,
+                        onSetCornerStyle = viewModel::setCornerStyle,
                         onSetSearchEngine = viewModel::setSearchEngine,
                         onSetTrackingProtection = viewModel::setTrackingProtection,
                         onSetBlockThirdPartyCookies = viewModel::setBlockThirdPartyCookies,
