@@ -497,8 +497,7 @@ class GeckoBrowserEngine(
             }
         }
         session.navigationDelegate = object : GeckoSession.NavigationDelegate {
-            override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession>? {
-                mainHandler.post { openExtensionLink(uri) }
+            override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession>? {                mainHandler.post { openExtensionLink(uri) }
                 return null
             }
         }
@@ -711,7 +710,7 @@ class GeckoBrowserEngine(
               }
             })();
         """.trimIndent()
-        runCatching { session.evaluateJS(script) }
+        runCatching { session.loadUri("javascript:" + script) }
             .onFailure { Log.w(TAG, "Website glass styling could not be applied", it) }
     }
 
@@ -997,8 +996,7 @@ class GeckoBrowserEngine(
             }
 
             override fun onDeactivated(session: GeckoSession, mediaSession: MediaSession) {
-                mediaSessions.remove(tabId)
-                postMain { listener.onPlaybackChange(tabId, null) }
+                mediaSessions.remove(tabId)                postMain { listener.onPlaybackChange(tabId, null) }
                 // Keep previously detected items visible in Media Radar
             }
         }
