@@ -1006,6 +1006,66 @@ class BrowserViewModel(
         installExtensionFromUrl(addon.downloadUrl)
     }
 
+    fun loadRecommendedAddons(force: Boolean = false) {
+        val current = _uiState.value
+        if (current.recommendedAddonsLoading || (!force && current.recommendedAddons.isNotEmpty())) return
+        _uiState.update { it.copy(recommendedAddonsLoading = true, recommendedAddonsError = null) }
+        viewModelScope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    val endpoint = "https://addons.mozilla.org/api/v5/addons/recommendations/?app=android&lang=en-US"
+                    val connection = java.net.URL(endpoint).openConnection() as java.net.HttpURLConnection
+                    connection.connectTimeout = 15000
+                    connection.readTimeout = 15000
+                    connection.requestMethod = "GET"
+                    connection.setRequestProperty("Accept", "application/json")
+                    connection.setRequestProperty("User-Agent", "GoatBrowser/1.0 (Android)")
+                    try {
+                        val status = connection.responseCode
+                        val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                        val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                        check(status in 200..299) { "Mozilla returned HTTP $status" }
+                        val root = JSONObject(body)
+                        val results = root.optJSONArray("results") ?: root.optJSONArray("addons") ?: org.json.JSONArray()
+                        buildList {
+                            for (index in 0 until results.length()) {
+                                val addon = results.optJSONObject(index) ?: continue
+                                val version = addon.optJSONObject("current_version") ?: continue
+                                val file = version.optJSONObject("file")
+                                    ?: version.optJSONArray("files")?.optJSONObject(0)
+                                    ?: continue
+                                var downloadUrl = file.optString("url").trim()
+                                if (downloadUrl.startsWith("/")) downloadUrl = "https://addons.mozilla.org$downloadUrl"
+                                if (!downloadUrl.startsWith("https://")) continue
+                                val slug = addon.optString("slug").ifBlank { addon.optString("id") }
+                                val listingUrl = addon.optString("url").takeIf { it.startsWith("https://") }
+                                    ?: "https://addons.mozilla.org/firefox/addon/$slug/"
+                                add(MozillaAddon(
+                                    id = addon.optString("id").ifBlank { slug },
+                                    name = addon.optString("name").ifBlank { slug },
+                                    summary = addon.optString("summary"),
+                                    version = version.optString("version"),
+                                    downloadUrl = downloadUrl,
+                                    listingUrl = listingUrl,
+                                    isMozillaSigned = file.optBoolean("is_mozilla_signed_extension", true)
+                                ))
+                            }
+                        }
+                    } finally {
+                        connection.disconnect()
+                    }
+                }
+            }
+            _uiState.update {
+                it.copy(
+                    recommendedAddonsLoading = false,
+                    recommendedAddons = result.getOrDefault(emptyList()),
+                    recommendedAddonsError = result.exceptionOrNull()?.message
+                )
+            }
+        }
+    }
+
     fun uninstallExtension(id: String) {
         engine.uninstallExtension(id) { message -> showToast(message) }
     }
@@ -1034,6 +1094,7 @@ class BrowserViewModel(
                 isAddressBarEditing = false
             )
         }
+        if (overlay == BrowserOverlay.EXTENSIONS) loadRecommendedAddons()
     }
 
     fun startEditingAddress() {
