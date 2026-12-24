@@ -38,17 +38,18 @@ object ReelRelayParser {
         return value.startsWith("https://",true)||value.startsWith("http://",true)
     }
 
-    fun formatDownloadMessage(url:String,title:String="",formatLabel:String="",pageUrl:String=""):String {
-        val lines=mutableListOf<String>()
-        val cleanTitle=title.trim().take(120)
-        if(cleanTitle.isNotBlank()) {
-            val badge=formatLabel.trim().uppercase().takeIf { it.isNotBlank()&&it!="FILE" }
-            lines += if(badge!=null) "🎬 $cleanTitle [$badge]" else "🎬 $cleanTitle"
+    fun formatDownloadMessage(url:String,title:String="",formatLabel:String="",pageUrl:String="",contentType:String=""):String {
+        val cleanUrl=url.trim()
+        val cleanPage=pageUrl.trim()
+        val messageUrl=if(isValidHttpUrl(cleanPage)) cleanPage else cleanUrl
+        val hashtag=when(contentType.trim().lowercase().removePrefix("#")) {
+            "music" -> "#music"
+            "vod" -> "#vod"
+            "short drama","shortdrama" -> "#shortdrama"
+            "series short drama","seriesshortdrama" -> "#seriesshortdrama"
+            else -> ""
         }
-        lines += url.trim()
-        val page=pageUrl.trim()
-        if(isValidHttpUrl(page)&&page!=url.trim()) lines += "Source: $page"
-        return lines.joinToString("\n")
+        return if(hashtag.isNotBlank()) "$messageUrl\n$hashtag" else messageUrl
     }
 }
 
@@ -90,9 +91,9 @@ class ReelRelayTelegramClient {
         }.getOrElse { TelegramAdminCheck(TelegramAdminStatus.ERROR,it.message ?: "Admin check failed") }
     }
 
-    suspend fun sendDownloadLink(sessionToken:String,url:String,title:String="",formatLabel:String="",pageUrl:String=""):Result<String> {
+    suspend fun sendDownloadLink(sessionToken:String,url:String,title:String="",formatLabel:String="",pageUrl:String="",contentType:String=""):Result<String> {
         if(!ReelRelayParser.isValidHttpUrl(url)) return Result.failure(IllegalArgumentException("Only http/https media links can be sent"))
-        return sendTextMessage(sessionToken,ReelRelayParser.formatDownloadMessage(url,title,formatLabel,pageUrl))
+        return sendTextMessage(sessionToken,ReelRelayParser.formatDownloadMessage(url,title,formatLabel,pageUrl,contentType))
     }
 
     suspend fun sendTextMessage(sessionToken:String,message:String):Result<String> = withContext(Dispatchers.IO) {
