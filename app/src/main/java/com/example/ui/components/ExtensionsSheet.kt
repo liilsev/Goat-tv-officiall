@@ -65,6 +65,7 @@ fun ExtensionsSheet(
     recommendedAddons: List<MozillaAddon>,
     recommendedAddonsLoading: Boolean,
     recommendedAddonsError: String?,
+    onRetryRecommended: () -> Unit,
     isPrivate: Boolean,
     onToggleExtension: (String, Boolean) -> Unit,
     onInstallFromUrl: (String) -> Unit,
@@ -159,9 +160,7 @@ fun ExtensionsSheet(
                         }
                         recommendedAddonsError?.let {
                             Text("Could not load recommendations: $it", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                            TextButton(onClick = { /* retry is triggered when the sheet is reopened */ }) {
-                                Text("Reopen Add-ons to retry")
-                            }
+                            TextButton(onClick = onRetryRecommended) { Text("Retry") }
                         }
                         recommendedAddons.forEach { addon ->
                             val installed = extensions.firstOrNull {
