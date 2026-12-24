@@ -36,6 +36,13 @@ class GoatCustomTabsService : CustomTabsService() {
         extras: Bundle?
     ): Int = RESULT_FAILURE_DISALLOWED
 
+    override fun receiveFile(
+        sessionToken: CustomTabsSessionToken,
+        uri: Uri,
+        purpose: Int,
+        extras: Bundle?
+    ): Boolean = false
+
     override fun validateRelationship(
         sessionToken: CustomTabsSessionToken,
         relation: Int,
