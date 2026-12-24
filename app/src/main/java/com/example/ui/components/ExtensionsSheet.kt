@@ -149,7 +149,7 @@ fun ExtensionsSheet(
                 LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("RECOMMENDED FOR ANDROID", style = MaterialTheme.typography.labelSmall, color = palette.accentBright, modifier = Modifier.weight(1f))
+                            Text("MOZILLA PICKS FOR ANDROID", style = MaterialTheme.typography.labelSmall, color = palette.accentBright, modifier = Modifier.weight(1f))
                             Text("Mozilla Add-ons", style = MaterialTheme.typography.labelSmall, color = palette.textTertiary)
                         }
                         if (recommendedAddonsLoading && recommendedAddons.isEmpty()) {
