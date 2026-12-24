@@ -123,6 +123,7 @@ import com.example.ui.components.BrowserHomeScreen
 import com.example.ui.components.BrowserMenuSheet
 import com.example.ui.components.DownloadManagerSheet
 import com.example.ui.components.ExtensionsSheet
+import com.example.ui.components.GoatAddonStoreDialog
 import com.example.ui.components.FloatingFindInPageBar
 import com.example.ui.components.FloatingGlassBottomToolbar
 import com.example.ui.components.HistorySheet
@@ -236,6 +237,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun GoatBrowserRoot(viewModel: BrowserViewModel) {
     val context = LocalContext.current
+    var showGoatAddonStore by remember { mutableStateOf(false) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val pageScrollY by viewModel.pageScrollY.collectAsStateWithLifecycle()
     val currentPageScrollY by androidx.compose.runtime.rememberUpdatedState(pageScrollY)
@@ -895,7 +897,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         onOpenExtensionPopup = viewModel::openExtensionPopup,
                         onSetPrivateAccess = viewModel::setExtensionPrivateAccess,
                         onUpdatePermissions = viewModel::updateExtensionPermissions,
-                        onOpenStore = { viewModel.openNewTab(url = "https://addons.mozilla.org/en-US/firefox/", isPrivate = activeTab.isPrivate) },
+                        onOpenStore = { showGoatAddonStore = true },
                         onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) }
                     )
 
@@ -1042,6 +1044,10 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                     onDismiss = viewModel::closeStreamPreview
                 )
             }
+        }
+
+        if (showGoatAddonStore) {
+            GoatAddonStoreDialog(onDismiss = { showGoatAddonStore = false })
         }
 
         // Floating Toast
