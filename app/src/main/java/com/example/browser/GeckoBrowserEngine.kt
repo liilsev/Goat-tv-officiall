@@ -441,8 +441,18 @@ class GeckoBrowserEngine(
                 enabled = ext.metaData.enabled,
                 isBuiltIn = ext.id == MEDIA_RADAR_ID,
                 permissions = ext.metaData.requiredPermissions.toList(),
-                optionsUrl = extensionOptionsUrl(ext),
-                optionsOpenInTab = extensionOptionsOpenInTab(ext)
+                optionsUrl = ext.metaData.optionsPageUrl,
+                optionsOpenInTab = ext.metaData.openOptionsPageInTab,
+                requiredOrigins = ext.metaData.requiredOrigins.toList(),
+                optionalPermissions = ext.metaData.optionalPermissions.toList(),
+                optionalOrigins = ext.metaData.optionalOrigins.toList(),
+                grantedOptionalPermissions = ext.metaData.grantedOptionalPermissions.toList(),
+                grantedOptionalOrigins = ext.metaData.grantedOptionalOrigins.toList(),
+                allowedInPrivateBrowsing = ext.metaData.allowedInPrivateBrowsing,
+                creatorName = ext.metaData.creatorName.orEmpty(),
+                homepageUrl = ext.metaData.homepageUrl,
+                amoListingUrl = ext.metaData.amoListingUrl,
+                temporary = ext.metaData.temporary
             )
         }
         postMain { listener.onExtensionsUpdated(entries) }
@@ -1050,6 +1060,36 @@ class GeckoBrowserEngine(
                     postExtensionsList()
                 },
                 { err -> Log.w(TAG, "Extension toggle warning: ${err?.message}") }
+            )
+        }
+    }
+
+    override fun setExtensionPrivateAccess(id: String, allowed: Boolean) {
+        val controller = runtime?.webExtensionController ?: return
+        extensionHandler.post {
+            val ext = installedExtensions[id] ?: return@post
+            controller.setAllowedInPrivateBrowsing(ext, allowed).accept(
+                { updated -> if (updated != null) installedExtensions[updated.id] = updated; postExtensionsList() },
+                { error -> Log.w(TAG, "Private access update failed: ${error?.message}") }
+            )
+        }
+    }
+
+    override fun updateExtensionPermissions(
+        id: String,
+        permissions: List<String>,
+        origins: List<String>,
+        grant: Boolean,
+        onResult: (String) -> Unit
+    ) {
+        val controller = runtime?.webExtensionController
+        if (controller == null) { postMain { onResult("GeckoView engine is not active") }; return }
+        extensionHandler.post {
+            val task = if (grant) controller.addOptionalPermissions(id, permissions.toTypedArray(), origins.toTypedArray(), emptyArray())
+                else controller.removeOptionalPermissions(id, permissions.toTypedArray(), origins.toTypedArray(), emptyArray())
+            task.accept(
+                { updated -> if (updated != null) installedExtensions[updated.id] = updated; postExtensionsList(); postMain { onResult(if (grant) "Permissions granted" else "Permissions revoked") } },
+                { error -> postMain { onResult("Permission update failed: ${error?.message ?: "Unknown error"}") } }
             )
         }
     }
