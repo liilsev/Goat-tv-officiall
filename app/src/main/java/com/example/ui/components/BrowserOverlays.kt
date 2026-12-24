@@ -665,7 +665,7 @@ fun SettingsSheet(
 
                         if (!telegramState.botConfigured) {
                             Text(
-                                text = "Add TELEGRAM_BOT_TOKEN in AI Studio Secrets (and optional TELEGRAM_ADMIN_IDS or TELEGRAM_ADMIN_CHAT_ID) to send links directly without opening Telegram and verify admin status.",
+                                text = "Connect your Telegram account securely to send links directly to @ReelRelay_yt_bot without switching apps.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = palette.textSecondary
                             )
@@ -716,13 +716,13 @@ fun SettingsSheet(
                         } else {
                             if (telegramState.pairingCode.isNotBlank()) {
                                 Text(
-                                    text = "Pairing code: ${telegramState.pairingCode} — tap Link Telegram, press Start once, then return and tap Verify Link.",
+                                    text = "Finish the secure Telegram sign-in in your browser, then return to Goat Browser.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.textSecondary
                                 )
                             } else {
                                 Text(
-                                    text = "Link your Telegram account once so download links send directly to @ReelRelay_yt_bot in the background without opening Telegram.",
+                                    text = "Sign in once with Telegram. Goat Browser will send download links to your connected ReelRelay chat.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.textSecondary
                                 )
