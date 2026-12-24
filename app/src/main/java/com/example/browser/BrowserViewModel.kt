@@ -754,6 +754,7 @@ class BrowserViewModel(
         title: String = "",
         formatLabel: String = "",
         pageUrl: String = "",
+        contentType: String = "",
     ) {
         if (!telegramClient.isConfigured) {
             showToast("Set TELEGRAM_BOT_TOKEN in AI Studio Secrets to send to @${ReelRelayParser.BOT_USERNAME}")
@@ -771,7 +772,8 @@ class BrowserViewModel(
                 url = url,
                 title = title,
                 formatLabel = formatLabel,
-                pageUrl = pageUrl
+                pageUrl = pageUrl,
+                contentType = contentType
             )
             result.onSuccess { msg -> showToast(msg) }
                 .onFailure { err -> showToast(err.message ?: "Failed to send to @${ReelRelayParser.BOT_USERNAME}") }
