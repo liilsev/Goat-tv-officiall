@@ -958,8 +958,11 @@ class BrowserViewModel(
                             for (index in 0 until results.length()) {
                                 val addon = results.optJSONObject(index) ?: continue
                                 val version = addon.optJSONObject("current_version") ?: continue
-                                val files = version.optJSONArray("files") ?: continue
-                                val file = files.optJSONObject(0) ?: continue
+                                // AMO v5 search returns current_version.file (singular).
+                                // Keep the files[] fallback for older/alternate response shapes.
+                                val file = version.optJSONObject("file")
+                                    ?: version.optJSONArray("files")?.optJSONObject(0)
+                                    ?: continue
                                 var downloadUrl = file.optString("url").trim()
                                 if (downloadUrl.startsWith("/")) downloadUrl = "https://addons.mozilla.org$downloadUrl"
                                 if (!downloadUrl.startsWith("https://")) continue
