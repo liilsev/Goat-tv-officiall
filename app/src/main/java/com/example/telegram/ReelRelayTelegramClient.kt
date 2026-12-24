@@ -105,20 +105,19 @@ object ReelRelayParser {
         title: String = "",
         formatLabel: String = "",
         pageUrl: String = "",
+        contentType: String = "",
     ): String {
         val cleanUrl = url.trim()
-        val lines = mutableListOf<String>()
-        val cleanTitle = title.trim().take(120)
-        if (cleanTitle.isNotBlank()) {
-            val badge = formatLabel.trim().uppercase().takeIf { it.isNotBlank() && it != "FILE" }
-            lines += if (badge != null) "🎬 $cleanTitle [$badge]" else "🎬 $cleanTitle"
-        }
-        lines += cleanUrl
         val cleanPage = pageUrl.trim()
-        if (isValidHttpUrl(cleanPage) && cleanPage != cleanUrl) {
-            lines += "Source: $cleanPage"
+        val messageUrl = if (isValidHttpUrl(cleanPage)) cleanPage else cleanUrl
+        val hashtag = when (contentType.trim().lowercase().removePrefix("#")) {
+            "music" -> "#music"
+            "vod" -> "#vod"
+            "short drama", "shortdrama" -> "#shortdrama"
+            "series short drama", "seriesshortdrama" -> "#seriesshortdrama"
+            else -> ""
         }
-        return lines.joinToString("\n")
+        return if (hashtag.isNotBlank()) "$messageUrl\n$hashtag" else messageUrl
     }
 
     fun parseBotInfo(jsonBody: String): TelegramBotInfo? = runCatching {
@@ -338,6 +337,7 @@ class ReelRelayTelegramClient(
         title: String = "",
         formatLabel: String = "",
         pageUrl: String = "",
+        contentType: String = "",
     ): Result<String> = withContext(Dispatchers.IO) {
         val token = botTokenProvider().trim()
         if (!ReelRelayParser.isValidToken(token)) {
@@ -355,7 +355,7 @@ class ReelRelayTelegramClient(
                 IllegalStateException("Only http/https media links can be sent to @${ReelRelayParser.BOT_USERNAME}.")
             )
         }
-        val text = ReelRelayParser.formatDownloadMessage(url, title, formatLabel, pageUrl)
+        val text = ReelRelayParser.formatDownloadMessage(url, title, formatLabel, pageUrl, contentType)
         sendRawMessage(token, chatId, text)
     }
 
