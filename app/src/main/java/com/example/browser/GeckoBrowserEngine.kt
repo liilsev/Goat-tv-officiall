@@ -348,6 +348,10 @@ class GeckoBrowserEngine(
         }
     }
 
+    override fun refreshExtensions() {
+        refreshInstalledExtensions()
+    }
+
     private val extensionPromptDelegate = object : WebExtensionController.PromptDelegate {
         override fun onInstallPromptRequest(
             extension: WebExtension,
