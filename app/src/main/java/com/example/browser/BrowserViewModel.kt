@@ -917,6 +917,15 @@ class BrowserViewModel(
         }
     }
 
+    fun setExtensionPrivateAccess(id: String, allowed: Boolean) {
+        engine.setExtensionPrivateAccess(id, allowed)
+        _uiState.update { state -> state.copy(extensions = state.extensions.map { if (it.id == id) it.copy(allowedInPrivateBrowsing = allowed) else it }) }
+    }
+
+    fun updateExtensionPermissions(id: String, permissions: List<String>, origins: List<String>, grant: Boolean) {
+        engine.updateExtensionPermissions(id, permissions, origins, grant) { showToast(it) }
+    }
+
     fun installExtensionFromUrl(url: String) {
         val clean = url.trim()
         if (!clean.startsWith("https://")) {
