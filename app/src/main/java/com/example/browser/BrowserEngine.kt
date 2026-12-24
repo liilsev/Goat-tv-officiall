@@ -83,6 +83,8 @@ interface BrowserEngine {
     fun restoreSiteVideoPlayer() {}
     fun rescanMedia() {}
     fun setExtensionEnabled(id: String, enabled: Boolean)
+    fun setExtensionPrivateAccess(id: String, allowed: Boolean) {}
+    fun updateExtensionPermissions(id: String, permissions: List<String>, origins: List<String>, grant: Boolean, onResult: (String) -> Unit) { onResult("Permission management unavailable") }
     fun installExtensionFromUrl(url: String, onResult: (String) -> Unit)
     fun uninstallExtension(id: String, onResult: (String) -> Unit) { onResult("Extension removal is unavailable") }
     fun findInPage(tabId: String, query: String, backwards: Boolean = false)
