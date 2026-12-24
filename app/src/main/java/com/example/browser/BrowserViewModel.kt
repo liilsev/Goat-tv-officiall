@@ -1031,6 +1031,7 @@ class BrowserViewModel(
                 isAddressBarEditing = false
             )
         }
+        if (overlay == BrowserOverlay.EXTENSIONS && engine.isReady) engine.refreshExtensions()
     }
 
     fun startEditingAddress() {
