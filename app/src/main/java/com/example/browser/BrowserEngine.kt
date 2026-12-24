@@ -84,6 +84,7 @@ interface BrowserEngine {
     fun rescanMedia() {}
     fun setExtensionEnabled(id: String, enabled: Boolean)
     fun installExtensionFromUrl(url: String, onResult: (String) -> Unit)
+    fun uninstallExtension(id: String, onResult: (String) -> Unit) { onResult("Extension removal is unavailable") }
     fun findInPage(tabId: String, query: String, backwards: Boolean = false)
     fun clearFindInPage(tabId: String)
     fun createRenderView(context: Context): View?
