@@ -17,6 +17,9 @@ interface SessionEventListener {
     fun onMediaDetected(items: List<DetectedMediaItem>)
     fun onExternalDownload(pageUrl: String, downloadUrl: String, contentType: String, contentLength: Long)
     fun onExtensionsUpdated(extensions: List<ExtensionEntry>)
+    fun onExtensionInstallPrompt(prompt: ExtensionInstallPrompt) {
+        prompt.respond(false)
+    }
     fun onRadarStatusChanged(connected: Boolean) {}
     fun onRadarDiagnostic(status: String) {}
     fun onInlinePlayerSync(state: InlinePlayerState) {}

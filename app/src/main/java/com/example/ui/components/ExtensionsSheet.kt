@@ -56,6 +56,7 @@ fun ExtensionsSheet(
     isPrivate: Boolean,
     onToggleExtension: (String, Boolean) -> Unit,
     onInstallFromUrl: (String) -> Unit,
+    onOpenStore: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val palette = LocalGlassPalette.current
@@ -86,6 +87,14 @@ fun ExtensionsSheet(
                     onClick = onDismiss,
                     showSurface = true
                 )
+            }
+
+            Button(
+                onClick = onOpenStore,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = palette.accent)
+            ) {
+                Text("Browse Mozilla add-on store")
             }
 
             // Install .xpi URL row

@@ -125,6 +125,7 @@ class GeckoBrowserEngine(
             isReady = true
             postMain { listener.onRadarDiagnostic("Runtime ready • Installing Media Radar ext…") }
             installBuiltInMediaRadar()
+            setUpUserExtensions()
             Log.i(TAG, "GeckoRuntime initialized with Media Radar v1.2 + MediaSession")
         } catch (t: Throwable) {
             isReady = false
@@ -132,6 +133,39 @@ class GeckoBrowserEngine(
             Log.e(TAG, "Failed to initialize GeckoRuntime", t)
             throw t
         }
+    }
+
+    // Gecko rejects every add-on install unless the app answers its permission prompt.
+    private fun setUpUserExtensions() {
+        val controller = runtime?.webExtensionController ?: return
+        controller.promptDelegate = object : WebExtensionController.PromptDelegate {
+            override fun onInstallPromptRequest(
+                extension: WebExtension,
+                permissions: Array<String>,
+                origins: Array<String>,
+                dataCollectionPermissions: Array<String>,
+            ): GeckoResult<WebExtension.PermissionPromptResponse> {
+                val result = GeckoResult<WebExtension.PermissionPromptResponse>()
+                val requested = permissions.toList() + origins.toList() +
+                    dataCollectionPermissions.map { "data: $it" }
+                postMain {
+                    listener.onExtensionInstallPrompt(
+                        ExtensionInstallPrompt(extension.metaData.name ?: extension.id, requested) { allow ->
+                            result.complete(WebExtension.PermissionPromptResponse(allow, false, false))
+                        }
+                    )
+                }
+                return result
+            }
+        }
+        // Show add-ons installed in earlier runs.
+        controller.list().accept(
+            { list ->
+                list?.forEach { installedExtensions[it.id] = it }
+                postExtensionsList()
+            },
+            { err -> Log.w(TAG, "Could not list extensions: ${err?.message}") }
+        )
     }
 
     private fun installBuiltInMediaRadar() {
@@ -504,6 +538,12 @@ class GeckoBrowserEngine(
                     .firstOrNull { it.key.equals("content-length", ignoreCase = true) }
                     ?.value?.toLongOrNull() ?: -1L
                 val pageUrl = tabUrls[tabId] ?: response.uri
+                if (contentType.startsWith("application/x-xpinstall") ||
+                    response.uri.substringBefore('?').endsWith(".xpi", ignoreCase = true)
+                ) {
+                    installExtensionFromUrl(response.uri) { msg -> Log.i(TAG, msg) }
+                    return
+                }
                 postMain {
                     listener.onExternalDownload(pageUrl, response.uri, contentType, contentLength)
                 }

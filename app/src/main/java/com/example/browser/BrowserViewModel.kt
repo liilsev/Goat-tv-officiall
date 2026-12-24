@@ -809,6 +809,17 @@ class BrowserViewModel(
         }
     }
 
+    override fun onExtensionInstallPrompt(prompt: ExtensionInstallPrompt) {
+        _uiState.value.extensionInstallPrompt?.respond?.invoke(false)
+        _uiState.update { it.copy(extensionInstallPrompt = prompt) }
+    }
+
+    fun answerExtensionInstall(allow: Boolean) {
+        val prompt = _uiState.value.extensionInstallPrompt ?: return
+        _uiState.update { it.copy(extensionInstallPrompt = null) }
+        prompt.respond(allow)
+    }
+
     fun installExtensionFromUrl(url: String) {
         val clean = url.trim()
         if (!clean.startsWith("https://")) {

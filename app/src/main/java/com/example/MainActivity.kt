@@ -421,6 +421,29 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
             exit = slideOutVertically { it } + fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
         ) {
+            state.extensionInstallPrompt?.let { prompt ->
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { viewModel.answerExtensionInstall(false) },
+                    title = { Text("Add ${prompt.name}?") },
+                    text = {
+                        Text(
+                            "It asks for: " +
+                                prompt.permissions.joinToString(", ").ifBlank { "no special permissions" }
+                        )
+                    },
+                    confirmButton = {
+                        androidx.compose.material3.TextButton(onClick = { viewModel.answerExtensionInstall(true) }) {
+                            Text("Add")
+                        }
+                    },
+                    dismissButton = {
+                        androidx.compose.material3.TextButton(onClick = { viewModel.answerExtensionInstall(false) }) {
+                            Text("Cancel")
+                        }
+                    }
+                )
+            }
+
             when (state.overlay) {
                 BrowserOverlay.MENU -> BrowserMenuSheet(
                     activeTab = activeTab,
@@ -518,6 +541,10 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                     isPrivate = activeTab.isPrivate,
                     onToggleExtension = viewModel::toggleExtension,
                     onInstallFromUrl = viewModel::installExtensionFromUrl,
+                    onOpenStore = {
+                        viewModel.navigateTab(activeTab.id, "https://addons.mozilla.org/android/")
+                        viewModel.setOverlay(BrowserOverlay.NONE)
+                    },
                     onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) }
                 )
 

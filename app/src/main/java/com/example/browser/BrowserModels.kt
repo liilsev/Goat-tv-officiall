@@ -176,6 +176,12 @@ data class FindInPageState(
     val totalMatches: Int = 0,
 )
 
+data class ExtensionInstallPrompt(
+    val name: String,
+    val permissions: List<String>,
+    val respond: (Boolean) -> Unit,
+)
+
 data class ExtensionEntry(
     val id: String,
     val name: String,
@@ -266,6 +272,7 @@ data class BrowserUiState(
     val pageZoomPercent: Int = 100,
     val detectedMedia: List<DetectedMediaItem> = emptyList(),
     val extensions: List<ExtensionEntry> = emptyList(),
+    val extensionInstallPrompt: ExtensionInstallPrompt? = null,
     val probingHlsId: String? = null,
     val radarConnected: Boolean = false,
     val radarDiagnostic: String = "Initializing Media Radar…",
