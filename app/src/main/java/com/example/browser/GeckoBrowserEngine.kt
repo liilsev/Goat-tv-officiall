@@ -996,7 +996,8 @@ class GeckoBrowserEngine(
             }
 
             override fun onDeactivated(session: GeckoSession, mediaSession: MediaSession) {
-                mediaSessions.remove(tabId)                postMain { listener.onPlaybackChange(tabId, null) }
+                mediaSessions.remove(tabId)
+                postMain { listener.onPlaybackChange(tabId, null) }
                 // Keep previously detected items visible in Media Radar
             }
         }
