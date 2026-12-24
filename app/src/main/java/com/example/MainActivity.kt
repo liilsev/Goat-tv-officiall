@@ -113,6 +113,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.browser.customtabs.CustomTabsClient
+import androidx.browser.customtabs.CustomTabsIntent
 import com.example.browser.BrowserOverlay
 import com.example.browser.BrowserPermissions
 import com.example.browser.BrowserTab
@@ -1175,14 +1177,24 @@ private fun shareUrl(context: Context, title: String, url: String) {
 }
 
 private fun openExternalTelegramLink(context: Context, deepLink: String, onMessage: (String) -> Unit) {
+    val uri = Uri.parse(deepLink)
     runCatching {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(deepLink)).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // Do not open the OAuth URL inside Goat Browser's own Gecko tab.
+        // When Goat is the default browser, ACTION_VIEW would route the HTTPS
+        // callback back into this browser and can swallow the custom-scheme return.
+        val customTabsPackage = CustomTabsClient.getPackageName(context, null)
+        if (!customTabsPackage.isNullOrBlank()) {
+            val customTab = CustomTabsIntent.Builder().build()
+            customTab.intent.setPackage(customTabsPackage)
+            customTab.launchUrl(context, uri)
+            onMessage("Finish Telegram sign-in in the secure browser tab, then return to Goat Browser")
+        } else {
+            val externalIntent = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
+            context.startActivity(Intent.createChooser(externalIntent, "Open Telegram sign-in in an external browser"))
+            onMessage("Choose Chrome or another external browser to finish Telegram sign-in")
         }
-        context.startActivity(intent)
-        onMessage("Continue the secure Telegram sign-in in your browser")
     }.onFailure {
         copyTextToClipboard(context, deepLink)
-        onMessage("Telegram app not found — pairing link copied")
+        onMessage("Could not open an external sign-in tab — pairing link copied")
     }
 }
