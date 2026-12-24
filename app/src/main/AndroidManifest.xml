@@ -91,6 +91,15 @@
         </activity>
 
         <service
+            android:name=".GoatCustomTabsService"
+            android:exported="true"
+            android:permission="android.permission.BIND_CUSTOM_TABS_SERVICE">
+            <intent-filter>
+                <action android:name="android.support.customtabs.action.CustomTabsService" />
+            </intent-filter>
+        </service>
+
+        <service
             android:name=".media.PlaybackService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
