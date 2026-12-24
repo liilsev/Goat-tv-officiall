@@ -852,7 +852,22 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                             viewModel.openStreamPreview(url, title, fmt, pageUrl, cat, showDownloadAction = true)
                         },
                         onSendToTelegram = { url, title, fmt, pageUrl ->
-                            requestTelegramShare(url, title, fmt, pageUrl)
+                            // Media Radar can retain a stale site homepage URL (notably
+                            // YouTube's / after its SPA player changes). Prefer the actual
+                            // foreground tab URL when it points to a content route.
+                            fun isContentPage(raw: String): Boolean {
+                                if (!raw.startsWith("http://", true) && !raw.startsWith("https://", true)) return false
+                                val uri = runCatching { android.net.Uri.parse(raw) }.getOrNull() ?: return false
+                                val pathPart = uri.path.orEmpty()
+                                return pathPart.isNotBlank() && pathPart != "/" ||
+                                    !uri.getQueryParameterNames().isEmpty()
+                            }
+                            val actualPageUrl = when {
+                                isContentPage(activeTab.url) -> activeTab.url
+                                isContentPage(pageUrl) -> pageUrl
+                                else -> ""
+                            }
+                            requestTelegramShare(url, title, fmt, actualPageUrl)
                         },
                         onTestManualUrl = viewModel::previewManualUrl,
                         onDownloadAllSubtitles = viewModel::downloadAllSubtitles,
