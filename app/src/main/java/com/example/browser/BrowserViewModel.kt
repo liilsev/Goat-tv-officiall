@@ -945,7 +945,7 @@ class BrowserViewModel(
         viewModelScope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
-                    val endpoint = "https://addons.mozilla.org/api/v5/addons/search/?q=${Uri.encode(clean)}&app=firefox&appversion=143.0&lang=en-US&page_size=20"
+                    val endpoint = "https://addons.mozilla.org/api/v5/addons/search/?q=${Uri.encode(clean)}&app=android&lang=en-US&page_size=20"
                     val connection = java.net.URL(endpoint).openConnection() as java.net.HttpURLConnection
                     connection.connectTimeout = 15000
                     connection.readTimeout = 15000
