@@ -628,6 +628,69 @@ class GeckoBrowserEngine(
         }
     }
 
+    /**
+     * Adds Goat's Clear Glass treatment to YouTube's own panels and controls.
+     * The video surface and page content are intentionally left untouched.
+     */
+    private fun applyWebsiteGlassTheme(session: GeckoSession, pageUrl: String) {
+        val host = runCatching { android.net.Uri.parse(pageUrl).host.orEmpty().lowercase() }.getOrDefault("")
+        if (host != "youtube.com" && !host.endsWith(".youtube.com") && host != "m.youtube.com") return
+
+        val script = """
+            (() => {
+              const styleId = 'goat-website-glass';
+              const css = `
+                html[data-goat-glass="on"] ytd-masthead,
+                html[data-goat-glass="on"] #guide-content,
+                html[data-goat-glass="on"] ytd-mini-guide-renderer,
+                html[data-goat-glass="on"] ytd-popup-container,
+                html[data-goat-glass="on"] tp-yt-paper-dialog,
+                html[data-goat-glass="on"] ytd-watch-flexy #secondary,
+                html[data-goat-glass="on"] ytd-watch-flexy #chat-container,
+                html[data-goat-glass="on"] ytd-rich-item-renderer,
+                html[data-goat-glass="on"] ytd-video-renderer,
+                html[data-goat-glass="on"] ytd-compact-video-renderer {
+                  background: rgba(30, 30, 36, .62) !important;
+                  -webkit-backdrop-filter: blur(22px) saturate(145%) !important;
+                  backdrop-filter: blur(22px) saturate(145%) !important;
+                  border: 1px solid rgba(255, 255, 255, .12) !important;
+                  border-radius: 16px !important;
+                }
+                html[data-goat-glass="on"] ytd-masthead {
+                  background: rgba(18, 18, 22, .58) !important;
+                }
+                html[data-goat-glass="on"] ytd-topbar-menu-button-renderer button,
+                html[data-goat-glass="on"] yt-chip-cloud-chip-renderer,
+                html[data-goat-glass="on"] ytd-button-renderer button {
+                  border-radius: 999px !important;
+                }
+              `;
+              let style = document.getElementById(styleId);
+              if (!style) {
+                style = document.createElement('style');
+                style.id = styleId;
+                (document.head || document.documentElement).appendChild(style);
+              }
+              style.textContent = css;
+              document.documentElement.setAttribute('data-goat-glass', 'on');
+              if (!window.__goatGlassObserver) {
+                window.__goatGlassObserver = new MutationObserver(() => {
+                  if (!document.getElementById(styleId) && document.head) {
+                    const restored = document.createElement('style');
+                    restored.id = styleId;
+                    restored.textContent = css;
+                    document.head.appendChild(restored);
+                    document.documentElement.setAttribute('data-goat-glass', 'on');
+                  }
+                });
+                window.__goatGlassObserver.observe(document.documentElement, {childList: true, subtree: true});
+              }
+            })();
+        """.trimIndent()
+        runCatching { session.evaluateJS(script) }
+            .onFailure { Log.w(TAG, "YouTube glass styling could not be applied", it) }
+    }
+
     private fun attachDelegates(tabId: String, isPrivate: Boolean, session: GeckoSession) {
         lastScrollY[tabId] = 0
         session.setScrollDelegate(object : GeckoSession.ScrollDelegate {
@@ -663,6 +726,9 @@ class GeckoBrowserEngine(
                 postMain {
                     listener.onLoadingStateChange(tabId, false)
                     listener.onProgressChange(tabId, 100)
+                }
+                if (success) {
+                    applyWebsiteGlassTheme(session, tabUrls[tabId].orEmpty())
                 }
                 if (success && mediaRadarEnabled) {
                     rescanMedia()
