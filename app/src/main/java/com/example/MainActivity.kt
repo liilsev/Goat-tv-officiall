@@ -881,9 +881,16 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
 
                     BrowserOverlay.EXTENSIONS -> ExtensionsSheet(
                         extensions = state.extensions,
+                        addonResults = state.addonSearchResults,
+                        addonSearchLoading = state.addonSearchLoading,
+                        addonSearchError = state.addonSearchError,
                         isPrivate = activeTab.isPrivate,
                         onToggleExtension = viewModel::toggleExtension,
                         onInstallFromUrl = viewModel::installExtensionFromUrl,
+                        onSearchAddons = viewModel::searchMozillaAddons,
+                        onInstallAddon = viewModel::installMozillaAddon,
+                        onUninstallExtension = viewModel::uninstallExtension,
+                        onOpenExtensionOptions = viewModel::openExtensionOptions,
                         onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) }
                     )
 
