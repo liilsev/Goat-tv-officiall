@@ -149,7 +149,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         com.example.browser.GeckoBrowserEngine.hostActivity = java.lang.ref.WeakReference(this)
         enableEdgeToEdge()
-        viewModel.initialize(applicationContext, intent?.dataString)
+        val telegramCallback = consumeTelegramAuthIntent(intent)
+        viewModel.initialize(applicationContext, if (telegramCallback) null else intent?.dataString)
         viewModel.openOverlayFromNotification(intent?.getStringExtra(BrowserNotifications.EXTRA_OPEN_OVERLAY))
 
         PlaybackService.onCommand = viewModel::sendMediaCommand
@@ -225,12 +226,22 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        val telegramCallback = consumeTelegramAuthIntent(intent)
         intent.getStringExtra(BrowserNotifications.EXTRA_OPEN_OVERLAY)?.let { overlay ->
             viewModel.openOverlayFromNotification(overlay)
         }
-        intent.dataString?.let { url ->
+        if (!telegramCallback) intent.dataString?.let { url ->
             viewModel.openNewTab(url = url, isPrivate = false)
         }
+    }
+
+    private fun consumeTelegramAuthIntent(intent: Intent?): Boolean {
+        val uri = intent?.data ?: return false
+        if (uri.scheme != "goatbrowser" || uri.host != "telegram-auth") return false
+        val session = uri.getQueryParameter("session")
+        if (!session.isNullOrBlank()) viewModel.completeTelegramLogin(session)
+        else viewModel.handleTelegramAuthError(uri.getQueryParameter("error") ?: "authorization_cancelled")
+        return true
     }
 }
 
@@ -1117,7 +1128,7 @@ private fun openExternalTelegramLink(context: Context, deepLink: String, onMessa
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(intent)
-        onMessage("Tap Start in @ReelRelay_yt_bot, then return & tap Verify Link")
+        onMessage("Continue the secure Telegram sign-in in your browser")
     }.onFailure {
         copyTextToClipboard(context, deepLink)
         onMessage("Telegram app not found — pairing link copied")
