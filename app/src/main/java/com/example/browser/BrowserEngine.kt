@@ -82,6 +82,7 @@ interface BrowserEngine {
     fun setUseAppVideoPlayer(enabled: Boolean) {}
     fun restoreSiteVideoPlayer() {}
     fun rescanMedia() {}
+    fun refreshExtensions() {}
     fun setExtensionEnabled(id: String, enabled: Boolean)
     fun setExtensionPrivateAccess(id: String, allowed: Boolean) {}
     fun updateExtensionPermissions(id: String, permissions: List<String>, origins: List<String>, grant: Boolean, onResult: (String) -> Unit) { onResult("Permission management unavailable") }
