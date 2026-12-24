@@ -1,11 +1,13 @@
 package com.example.ui.components
 
 import android.annotation.SuppressLint
+import android.net.Uri
 import android.view.ViewGroup
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.URLUtil
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,7 +29,7 @@ import androidx.compose.ui.unit.dp
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun GoatAddonStoreDialog(onDismiss: () -> Unit) {
+fun GoatAddonStoreDialog(onDismiss: () -> Unit, onXpiDownload: (String) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val webView = remember(context) {
         WebView(context).apply {
@@ -42,6 +44,21 @@ fun GoatAddonStoreDialog(onDismiss: () -> Unit) {
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             webChromeClient = WebChromeClient()
+            setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+                val sourceHost = Uri.parse(this.url ?: "").host?.lowercase()
+                val downloadUri = runCatching { Uri.parse(url) }.getOrNull()
+                val fileName = URLUtil.guessFileName(url, contentDisposition, mimeType)
+                val isXpi = fileName.endsWith(".xpi", ignoreCase = true) ||
+                    downloadUri?.lastPathSegment?.endsWith(".xpi", ignoreCase = true) == true ||
+                    mimeType?.contains("x-xpinstall", ignoreCase = true) == true
+                if (sourceHost == "goat-add-on.ai.studio" &&
+                    downloadUri?.scheme.equals("https", ignoreCase = true) && isXpi
+                ) {
+                    onXpiDownload(url)
+                } else {
+                    android.util.Log.w("GoatAddonStore", "Ignored non-XPI or untrusted-origin download")
+                }
+            }
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = false
             }
