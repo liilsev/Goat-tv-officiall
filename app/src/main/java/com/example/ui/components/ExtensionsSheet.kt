@@ -62,6 +62,9 @@ fun ExtensionsSheet(
     addonResults: List<MozillaAddon>,
     addonSearchLoading: Boolean,
     addonSearchError: String?,
+    recommendedAddons: List<MozillaAddon>,
+    recommendedAddonsLoading: Boolean,
+    recommendedAddonsError: String?,
     isPrivate: Boolean,
     onToggleExtension: (String, Boolean) -> Unit,
     onInstallFromUrl: (String) -> Unit,
@@ -138,6 +141,67 @@ fun ExtensionsSheet(
                         }
                     }
                     Text("Add-ons are installed by GeckoView. Compatibility depends on the APIs an extension uses; desktop-only Firefox add-ons may not work on Android.", color = palette.textSecondary, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+
+            if (recommendedAddons.isNotEmpty() || recommendedAddonsLoading || recommendedAddonsError != null) {
+                LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("RECOMMENDED FOR ANDROID", style = MaterialTheme.typography.labelSmall, color = palette.accentBright, modifier = Modifier.weight(1f))
+                            Text("Mozilla Add-ons", style = MaterialTheme.typography.labelSmall, color = palette.textTertiary)
+                        }
+                        if (recommendedAddonsLoading && recommendedAddons.isEmpty()) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                Text("Loading recommendations…", color = palette.textSecondary, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                        recommendedAddonsError?.let {
+                            Text("Could not load recommendations: $it", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            TextButton(onClick = { /* retry is triggered when the sheet is reopened */ }) {
+                                Text("Reopen Add-ons to retry")
+                            }
+                        }
+                        recommendedAddons.forEach { addon ->
+                            val installed = extensions.firstOrNull {
+                                it.id == addon.id || (!it.amoListingUrl.isNullOrBlank() && it.amoListingUrl == addon.listingUrl)
+                            }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    Modifier.size(38.dp).background(palette.accentContainer, CircleShape)
+                                        .border(0.8.dp, palette.accentBorder, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) { Icon(Icons.Rounded.Extension, null, tint = palette.accentBright, modifier = Modifier.size(19.dp)) }
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(addon.name, color = palette.textPrimary, style = MaterialTheme.typography.titleSmall)
+                                    Text(addon.summary.ifBlank { "Android-compatible Firefox extension" }, color = palette.textSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                                    Text(
+                                        when {
+                                            installed?.enabled == true -> "Installed · Enabled"
+                                            installed != null -> "Installed · Disabled"
+                                            else -> "Tap switch to install"
+                                        },
+                                        color = palette.textTertiary, style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
+                                Switch(
+                                    checked = installed?.enabled == true,
+                                    enabled = addon.isMozillaSigned,
+                                    onCheckedChange = { enabled ->
+                                        if (installed != null) onToggleExtension(installed.id, enabled)
+                                        else if (enabled) onInstallAddon(addon)
+                                    },
+                                    colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = palette.accentBright)
+                                )
+                            }
+                            Divider(color = palette.accentBorder)
+                        }
+                        if (recommendedAddons.isEmpty() && !recommendedAddonsLoading && recommendedAddonsError == null) {
+                            Text("No Android recommendations are available right now. Search Mozilla Add-ons above.", color = palette.textSecondary, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
                 }
             }
 
