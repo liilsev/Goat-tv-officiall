@@ -847,6 +847,7 @@ class BrowserViewModel(
         title: String = "",
         formatLabel: String = "",
         pageUrl: String = "",
+        contentType: String = "",
     ) {
         val token = preferences.getTelegramSession()
         if (token.isNullOrBlank()) {
@@ -855,7 +856,7 @@ class BrowserViewModel(
             return
         }
         viewModelScope.launch {
-            telegramClient.sendDownloadLink(token, url, title, formatLabel, pageUrl)
+            telegramClient.sendDownloadLink(token, url, title, formatLabel, pageUrl, contentType)
                 .onSuccess { showToast(it) }
                 .onFailure { showToast(it.message ?: "Failed to send to @${ReelRelayParser.BOT_USERNAME}") }
         }
