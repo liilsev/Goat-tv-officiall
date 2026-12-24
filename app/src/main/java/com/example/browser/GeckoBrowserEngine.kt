@@ -402,7 +402,7 @@ class GeckoBrowserEngine(
                     }.ifEmpty { listOf("Additional access requested") }
                     android.app.AlertDialog.Builder(activity)
                         .setTitle("Allow more access for " + (extension.metaData.name ?: extension.id) + "?")
-                        .setMessage(requested.joinToString("\\n"))
+                        .setMessage(requested.joinToString("\n"))
                         .setNegativeButton("Deny") { _, _ -> result.complete(AllowOrDeny.DENY) }
                         .setPositiveButton("Allow") { _, _ -> result.complete(AllowOrDeny.ALLOW) }
                         .setOnCancelListener { result.complete(AllowOrDeny.DENY) }
