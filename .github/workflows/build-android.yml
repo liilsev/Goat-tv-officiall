@@ -7,6 +7,10 @@ on:
     branches: [main, clear-glass-ui, video-player-fix, pull-to-refresh-goat]
   workflow_dispatch:
 
+concurrency:
+  group: goat-android-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
