@@ -22,9 +22,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Divider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -66,29 +69,27 @@ fun ExtensionsSheet(
     onInstallAddon: (MozillaAddon) -> Unit,
     onUninstallExtension: (String) -> Unit,
     onOpenExtensionOptions: (String) -> Unit,
+    onSetPrivateAccess: (String, Boolean) -> Unit,
+    onUpdatePermissions: (String, List<String>, List<String>, Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val palette = LocalGlassPalette.current
-    var xpiUrl by remember { mutableStateOf("") }
     var searchQuery by remember { mutableStateOf("") }
+    var xpiUrl by remember { mutableStateOf("") }
+    var showAdvanced by remember { mutableStateOf(false) }
+    var expandedIds by remember { mutableStateOf(setOf<String>()) }
 
     LiquidGlassSheetContainer(isPrivate = isPrivate) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 680.dp)
+            modifier = Modifier.fillMaxWidth().heightIn(max = 760.dp)
                 .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Extensions", style = MaterialTheme.typography.headlineMedium, color = palette.textPrimary)
-                    Text("Mozilla Firefox WebExtensions", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Add-ons", style = MaterialTheme.typography.headlineMedium, color = palette.textPrimary)
+                    Text("Firefox-compatible extensions", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
                 }
                 LiquidGlassIconButton(
                     icon = Icons.Rounded.Close,
@@ -99,19 +100,13 @@ fun ExtensionsSheet(
             }
 
             LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("FIND ADD-ONS ON MOZILLA", style = MaterialTheme.typography.labelSmall, color = palette.accentBright)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("DISCOVER", style = MaterialTheme.typography.labelSmall, color = palette.accentBright)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            modifier = Modifier.weight(1f),
-                            singleLine = true,
-                            placeholder = { Text("Search extensions…") }
+                            value = searchQuery, onValueChange = { searchQuery = it },
+                            modifier = Modifier.weight(1f), singleLine = true,
+                            placeholder = { Text("Search Firefox Add-ons") }
                         )
                         Button(
                             onClick = { onSearchAddons(searchQuery) },
@@ -121,51 +116,34 @@ fun ExtensionsSheet(
                     }
                     if (addonSearchLoading) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                             Text("Searching Mozilla Add-ons…", color = palette.textSecondary, style = MaterialTheme.typography.bodySmall)
                         }
                     }
-                    addonSearchError?.let {
-                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    addonSearchError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                    if (addonResults.isNotEmpty()) {
+                        Divider(color = palette.accentBorder)
+                        Text("SEARCH RESULTS", style = MaterialTheme.typography.labelSmall, color = palette.textTertiary)
+                        addonResults.forEach { addon ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(addon.name, color = palette.textPrimary, style = MaterialTheme.typography.titleSmall)
+                                    Text(addon.summary.ifBlank { "Firefox WebExtension" }, color = palette.textSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                                    Text("v${addon.version} · Mozilla signed", color = palette.textTertiary, style = MaterialTheme.typography.labelSmall)
+                                }
+                                Button(onClick = { onInstallAddon(addon) }, enabled = addon.isMozillaSigned,
+                                    colors = ButtonDefaults.buttonColors(containerColor = palette.accent)) { Text("Install") }
+                            }
+                            Divider(color = palette.accentBorder)
+                        }
                     }
-                    if (!addonSearchLoading && searchQuery.trim().length >= 2 && addonResults.isEmpty() && addonSearchError == null) {
-                        Text("No matching add-ons found.", color = palette.textSecondary, style = MaterialTheme.typography.bodySmall)
-                    }
-                    Text(
-                        "Only Mozilla-signed XPI packages can be installed. Android compatibility varies by add-on; GeckoView checks the package and requested permissions before installation.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.textSecondary
-                    )
+                    Text("Add-ons are installed by GeckoView. Compatibility depends on the APIs an extension uses; desktop-only Firefox add-ons may not work on Android.", color = palette.textSecondary, style = MaterialTheme.typography.bodySmall)
                 }
             }
 
-            LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("INSTALL FROM XPI URL", style = MaterialTheme.typography.labelSmall, color = palette.accentBright)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = xpiUrl,
-                            onValueChange = { xpiUrl = it },
-                            placeholder = { Text("https://…/extension.xpi") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Button(
-                            onClick = {
-                                if (xpiUrl.isNotBlank()) {
-                                    onInstallFromUrl(xpiUrl)
-                                    xpiUrl = ""
-                                }
-                            },
-                            enabled = xpiUrl.trim().startsWith("https://"),
-                            colors = ButtonDefaults.buttonColors(containerColor = palette.accent)
-                        ) { Text("Add") }
-                    }
-                }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("INSTALLED", style = MaterialTheme.typography.labelSmall, color = palette.accentBright, modifier = Modifier.weight(1f))
+                Text("${extensions.size}", style = MaterialTheme.typography.labelSmall, color = palette.textTertiary)
             }
 
             LazyColumn(
@@ -173,102 +151,100 @@ fun ExtensionsSheet(
                 verticalArrangement = Arrangement.spacedBy(9.dp),
                 contentPadding = PaddingValues(bottom = 18.dp)
             ) {
-                if (addonResults.isNotEmpty()) {
-                    item {
-                        Text("MOZILLA ADD-ONS", style = MaterialTheme.typography.labelSmall, color = palette.accentBright)
-                    }
-                    items(addonResults, key = { "amo-${it.id}" }) { addon ->
-                        LiquidGlassCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            cornerRadius = GlassShapes.CardMedium,
-                            contentPadding = PaddingValues(12.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.Extension, contentDescription = null, tint = palette.accentBright, modifier = Modifier.size(26.dp))
-                                Spacer(Modifier.width(10.dp))
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(addon.name, style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
-                                    Text(addon.summary.ifBlank { "Firefox WebExtension" }, style = MaterialTheme.typography.bodySmall, color = palette.textSecondary, maxLines = 3)
-                                    Text("v${addon.version} • ${if (addon.isMozillaSigned) "Mozilla-signed" else "not Mozilla-signed"}", style = MaterialTheme.typography.labelSmall, color = palette.textTertiary)
-                                }
-                                Button(
-                                    onClick = { onInstallAddon(addon) },
-                                    enabled = addon.isMozillaSigned,
-                                    colors = ButtonDefaults.buttonColors(containerColor = palette.accent)
-                                ) { Text("Add") }
-                            }
-                        }
-                    }
-                }
-
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("INSTALLED EXTENSIONS", style = MaterialTheme.typography.labelSmall, color = palette.accentBright)
-                        Text("${extensions.size}", style = MaterialTheme.typography.labelSmall, color = palette.textTertiary)
-                    }
-                }
-
                 if (extensions.isEmpty()) {
-                    item {
-                        Text("No extensions installed yet. Search Mozilla Add-ons above or add a signed XPI URL.", color = palette.textSecondary, style = MaterialTheme.typography.bodySmall)
-                    }
+                    item { Text("No extensions installed. Search Mozilla Add-ons above to get started.", color = palette.textSecondary, style = MaterialTheme.typography.bodySmall) }
                 }
-
                 items(extensions, key = { it.id }) { ext ->
-                    LiquidGlassCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = GlassShapes.CardMedium,
-                        contentPadding = PaddingValues(12.dp)
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val expanded = ext.id in expandedIds
+                    LiquidGlassCard(Modifier.fillMaxWidth(), cornerRadius = GlassShapes.CardMedium, contentPadding = PaddingValues(13.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .background(palette.accentContainer, CircleShape)
+                                    Modifier.size(42.dp).background(palette.accentContainer, CircleShape)
                                         .border(0.8.dp, palette.accentBorder, CircleShape),
                                     contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Rounded.Extension, contentDescription = null, tint = palette.accentBright, modifier = Modifier.size(20.dp))
-                                }
-                                Spacer(Modifier.width(10.dp))
+                                ) { Icon(Icons.Rounded.Extension, null, tint = palette.accentBright, modifier = Modifier.size(21.dp)) }
+                                Spacer(Modifier.width(11.dp))
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Text(ext.name, style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
-                                        if (ext.isBuiltIn) LiquidGlassBadge(text = "BUILT-IN")
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(ext.name, color = palette.textPrimary, style = MaterialTheme.typography.titleSmall)
+                                        if (ext.isBuiltIn) LiquidGlassBadge(text = "GOAT")
                                     }
-                                    Text("v${ext.version}", style = MaterialTheme.typography.labelSmall, color = palette.textTertiary)
+                                    Text("Version ${ext.version}${if (ext.creatorName.isNotBlank()) " · ${ext.creatorName}" else ""}", color = palette.textTertiary, style = MaterialTheme.typography.labelSmall)
                                 }
                                 Switch(
                                     checked = ext.enabled,
                                     onCheckedChange = { onToggleExtension(ext.id, it) },
-                                    colors = SwitchDefaults.colors(
-                                        checkedThumbColor = Color.White,
-                                        checkedTrackColor = palette.accentBright
-                                    )
+                                    colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = palette.accentBright)
                                 )
                             }
-                            Text(ext.description, style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
-                            Text(
-                                "Permissions: ${ext.permissions.joinToString(", ").ifBlank { "standard" }}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = palette.textTertiary
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (!ext.optionsUrl.isNullOrBlank()) {
-                                    OutlinedButton(onClick = { onOpenExtensionOptions(ext.id) }) { Text("Options") }
+                            Text(ext.description, color = palette.textSecondary, style = MaterialTheme.typography.bodySmall)
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(onClick = { expandedIds = if (expanded) expandedIds - ext.id else expandedIds + ext.id }) {
+                                    Text(if (expanded) "Hide details" else "Permissions & details")
+                                    Icon(Icons.Rounded.ExpandMore, null, tint = palette.textSecondary)
                                 }
-                                if (!ext.isBuiltIn) {
-                                    TextButton(onClick = { onUninstallExtension(ext.id) }) {
-                                        Text("Remove", color = MaterialTheme.colorScheme.error)
-                                    }
+                                Spacer(Modifier.weight(1f))
+                                if (!ext.optionsUrl.isNullOrBlank()) OutlinedButton(onClick = { onOpenExtensionOptions(ext.id) }) { Text("Options") }
+                                if (!ext.isBuiltIn) TextButton(onClick = { onUninstallExtension(ext.id) }) {
+                                    Text("Remove", color = MaterialTheme.colorScheme.error)
                                 }
                             }
+                            if (expanded) {
+                                Divider(color = palette.accentBorder)
+                                Text("REQUIRED ACCESS", color = palette.accentBright, style = MaterialTheme.typography.labelSmall)
+                                Text((ext.permissions + ext.requiredOrigins).joinToString("\n").ifBlank { "No special permissions declared." },
+                                    color = palette.textSecondary, style = MaterialTheme.typography.bodySmall)
+                                if (ext.optionalPermissions.isNotEmpty() || ext.optionalOrigins.isNotEmpty()) {
+                                    Text("OPTIONAL ACCESS", color = palette.accentBright, style = MaterialTheme.typography.labelSmall)
+                                    val granted = ext.grantedOptionalPermissions + ext.grantedOptionalOrigins
+                                    val available = ext.optionalPermissions + ext.optionalOrigins
+                                    available.forEach { permission ->
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            Checkbox(
+                                                checked = permission in granted,
+                                                onCheckedChange = { checked ->
+                                                    val isOrigin = permission in ext.optionalOrigins
+                                                    onUpdatePermissions(ext.id,
+                                                        if (isOrigin) emptyList() else listOf(permission),
+                                                        if (isOrigin) listOf(permission) else emptyList(), checked)
+                                                }
+                                            )
+                                            Text(permission, color = palette.textSecondary, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                }
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Allow in private tabs", color = palette.textPrimary, style = MaterialTheme.typography.bodyMedium)
+                                        Text("Let this extension run in private browsing", color = palette.textTertiary, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    Switch(checked = ext.allowedInPrivateBrowsing, onCheckedChange = { onSetPrivateAccess(ext.id, it) })
+                                }
+                                Text(
+                                    buildString {
+                                        append(if (ext.temporary) "Temporary install" else "Persistent install")
+                                        if (ext.amoListingUrl != null) append(" · Mozilla Add-ons listing available")
+                                    },
+                                    color = palette.textTertiary, style = MaterialTheme.typography.labelSmall
+                                )
+                            }
                         }
+                    }
+                }
+                item {
+                    TextButton(onClick = { showAdvanced = !showAdvanced }) {
+                        Text(if (showAdvanced) "Hide advanced install" else "Advanced: install from signed XPI URL")
+                    }
+                    if (showAdvanced) {
+                        OutlinedTextField(value = xpiUrl, onValueChange = { xpiUrl = it },
+                            modifier = Modifier.fillMaxWidth(), singleLine = true,
+                            placeholder = { Text("https://…/extension.xpi") })
+                        Button(
+                            onClick = { onInstallFromUrl(xpiUrl.trim()); xpiUrl = "" },
+                            enabled = xpiUrl.trim().startsWith("https://"),
+                            colors = ButtonDefaults.buttonColors(containerColor = palette.accent)
+                        ) { Text("Install XPI") }
                     }
                 }
             }
