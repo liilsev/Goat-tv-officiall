@@ -25,7 +25,10 @@ import com.example.media.PageMediaScanner
 import com.example.telegram.ReelRelayParser
 import com.example.telegram.ReelRelayTelegramClient
 import com.example.ui.designsystem.ThemeMode
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -917,10 +920,94 @@ class BrowserViewModel(
     fun installExtensionFromUrl(url: String) {
         val clean = url.trim()
         if (!clean.startsWith("https://")) {
-            showToast("Use an https:// URL to an .xpi extension")
+            showToast("Use an https:// URL to a Mozilla-signed .xpi extension")
             return
         }
         engine.installExtensionFromUrl(clean) { msg -> showToast(msg) }
+    }
+
+    fun searchMozillaAddons(query: String) {
+        val clean = query.trim()
+        if (clean.length < 2) {
+            _uiState.update { it.copy(addonSearchError = "Enter at least 2 characters to search.") }
+            return
+        }
+        _uiState.update { it.copy(addonSearchLoading = true, addonSearchError = null, addonSearchResults = emptyList()) }
+        viewModelScope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    val endpoint = "https://addons.mozilla.org/api/v5/addons/search/?q=${Uri.encode(clean)}&app=firefox&appversion=143.0&lang=en-US&page_size=20"
+                    val connection = java.net.URL(endpoint).openConnection() as java.net.HttpURLConnection
+                    connection.connectTimeout = 15000
+                    connection.readTimeout = 15000
+                    connection.setRequestProperty("Accept", "application/json")
+                    connection.setRequestProperty("User-Agent", "GoatBrowser/1.0 (Android)")
+                    try {
+                        val body = connection.inputStream.bufferedReader().use { it.readText() }
+                        val results = JSONObject(body).optJSONArray("results") ?: org.json.JSONArray()
+                        buildList {
+                            for (index in 0 until results.length()) {
+                                val addon = results.optJSONObject(index) ?: continue
+                                val version = addon.optJSONObject("current_version") ?: continue
+                                val files = version.optJSONArray("files") ?: continue
+                                val file = files.optJSONObject(0) ?: continue
+                                var downloadUrl = file.optString("url").trim()
+                                if (downloadUrl.startsWith("/")) downloadUrl = "https://addons.mozilla.org$downloadUrl"
+                                if (!downloadUrl.startsWith("https://")) continue
+                                val slug = addon.optString("slug").ifBlank { addon.optString("id") }
+                                val listingUrl = addon.optString("url").takeIf { it.startsWith("https://") }
+                                    ?: "https://addons.mozilla.org/firefox/addon/$slug/"
+                                add(
+                                    MozillaAddon(
+                                        id = addon.optString("id").ifBlank { slug },
+                                        name = addon.optString("name").ifBlank { slug },
+                                        summary = addon.optString("summary"),
+                                        version = version.optString("version"),
+                                        downloadUrl = downloadUrl,
+                                        listingUrl = listingUrl,
+                                        isMozillaSigned = file.optBoolean("is_mozilla_signed_extension", true)
+                                    )
+                                )
+                            }
+                        }
+                    } finally {
+                        connection.disconnect()
+                    }
+                }
+            }
+            _uiState.update {
+                it.copy(
+                    addonSearchLoading = false,
+                    addonSearchResults = result.getOrDefault(emptyList()),
+                    addonSearchError = result.exceptionOrNull()?.message
+                )
+            }
+            result.exceptionOrNull()?.let { showToast("Mozilla Add-ons search failed: ${it.message ?: "network error"}") }
+        }
+    }
+
+    fun installMozillaAddon(addon: MozillaAddon) {
+        if (!addon.isMozillaSigned) {
+            showToast("This add-on is not marked as Mozilla-signed.")
+            return
+        }
+        installExtensionFromUrl(addon.downloadUrl)
+    }
+
+    fun uninstallExtension(id: String) {
+        engine.uninstallExtension(id) { message -> showToast(message) }
+    }
+
+    fun openExtensionOptions(id: String) {
+        val extension = _uiState.value.extensions.firstOrNull { it.id == id }
+        val optionsUrl = extension?.optionsUrl
+        if (optionsUrl.isNullOrBlank()) {
+            showToast("This extension does not provide an options page.")
+            return
+        }
+        val tab = _uiState.value.activeTab ?: return
+        if (extension.optionsOpenInTab) openNewTab(url = optionsUrl, isPrivate = tab.isPrivate)
+        else navigateTab(tab.id, optionsUrl)
     }
 
     // ---- UI Overlays & Editing ----
