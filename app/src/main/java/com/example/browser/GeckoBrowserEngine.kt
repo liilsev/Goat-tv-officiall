@@ -135,6 +135,7 @@ class GeckoBrowserEngine(
             runtime = GeckoRuntime.create(context.applicationContext, runtimeSettings)
             runtime?.webExtensionController?.setPromptDelegate(extensionPromptDelegate)
             isReady = true
+            refreshInstalledExtensions()
             postMain { listener.onRadarDiagnostic("Runtime ready • Installing Media Radar ext…") }
             installBuiltInMediaRadar()
             Log.i(TAG, "GeckoRuntime initialized with Media Radar v1.2 + MediaSession")
@@ -1059,7 +1060,7 @@ class GeckoBrowserEngine(
         }
         extensionHandler.post {
             val extension = installedExtensions[id]
-            if (extension == null || extension.isBuiltIn) {
+            if (extension == null || id == MEDIA_RADAR_ID) {
                 postMain { onResult("This extension cannot be removed") }
                 return@post
             }
