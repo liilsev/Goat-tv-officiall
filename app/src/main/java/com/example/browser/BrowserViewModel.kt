@@ -1041,7 +1041,7 @@ class BrowserViewModel(
                                 val listingUrl = addon.optString("url").takeIf { it.startsWith("https://") }
                                     ?: "https://addons.mozilla.org/firefox/addon/$slug/"
                                 add(MozillaAddon(
-                                    id = addon.optString("id").ifBlank { slug },
+                                    id = addon.optString("guid").ifBlank { addon.optString("id").ifBlank { slug } },
                                     name = addon.optString("name").ifBlank { slug },
                                     summary = addon.optString("summary"),
                                     version = version.optString("version"),
