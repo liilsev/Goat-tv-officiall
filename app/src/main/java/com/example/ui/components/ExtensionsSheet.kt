@@ -72,6 +72,7 @@ fun ExtensionsSheet(
     onOpenExtensionPopup: (String) -> Unit,
     onSetPrivateAccess: (String, Boolean) -> Unit,
     onUpdatePermissions: (String, List<String>, List<String>, Boolean) -> Unit,
+    onOpenStore: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val palette = LocalGlassPalette.current
@@ -90,7 +91,7 @@ fun ExtensionsSheet(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Add-ons", style = MaterialTheme.typography.headlineMedium, color = palette.textPrimary)
-                    Text("Firefox-compatible extensions", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
+                    Text("Install and manage Firefox extensions", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
                 }
                 LiquidGlassIconButton(
                     icon = Icons.Rounded.Close,
@@ -98,6 +99,10 @@ fun ExtensionsSheet(
                     onClick = onDismiss,
                     showSurface = true
                 )
+            }
+
+            OutlinedButton(onClick = onOpenStore, modifier = Modifier.fillMaxWidth()) {
+                Text("Browse Mozilla Add-ons Store")
             }
 
             LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
