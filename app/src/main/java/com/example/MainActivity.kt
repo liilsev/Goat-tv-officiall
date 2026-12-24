@@ -1046,6 +1046,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
             }
         }
 
+        // Keep the add-on catalog in a dedicated in-app dialog, never a browser tab.
         if (showGoatAddonStore) {
             GoatAddonStoreDialog(onDismiss = { showGoatAddonStore = false })
         }
