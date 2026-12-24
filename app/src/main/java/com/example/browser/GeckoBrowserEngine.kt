@@ -382,6 +382,35 @@ class GeckoBrowserEngine(
             }
             return result
         }
+
+        override fun onOptionalPrompt(
+            extension: WebExtension,
+            permissions: Array<out String>,
+            origins: Array<out String>,
+            dataCollectionPermissions: Array<out String>
+        ): GeckoResult<AllowOrDeny> {
+            val result = GeckoResult<AllowOrDeny>()
+            postMain {
+                val activity = attachedView?.context?.let { findActivity(it) }
+                if (activity == null || activity.isFinishing) {
+                    result.complete(AllowOrDeny.DENY)
+                } else {
+                    val requested = buildList {
+                        permissions.forEach { add("Permission: " + it) }
+                        origins.forEach { add("Website access: " + it) }
+                        dataCollectionPermissions.forEach { add("Data collection: " + it) }
+                    }.ifEmpty { listOf("Additional access requested") }
+                    android.app.AlertDialog.Builder(activity)
+                        .setTitle("Allow more access for " + (extension.metaData.name ?: extension.id) + "?")
+                        .setMessage(requested.joinToString("\\n"))
+                        .setNegativeButton("Deny") { _, _ -> result.complete(AllowOrDeny.DENY) }
+                        .setPositiveButton("Allow") { _, _ -> result.complete(AllowOrDeny.ALLOW) }
+                        .setOnCancelListener { result.complete(AllowOrDeny.DENY) }
+                        .show()
+                }
+            }
+            return result
+        }
     }
 
     private fun extensionOptionsUrl(extension: WebExtension): String? {
