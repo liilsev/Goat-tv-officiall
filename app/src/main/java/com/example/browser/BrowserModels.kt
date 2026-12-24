@@ -184,6 +184,18 @@ data class ExtensionEntry(
     val enabled: Boolean,
     val isBuiltIn: Boolean = false,
     val permissions: List<String> = emptyList(),
+    val optionsUrl: String? = null,
+    val optionsOpenInTab: Boolean = true,
+)
+
+data class MozillaAddon(
+    val id: String,
+    val name: String,
+    val summary: String,
+    val version: String,
+    val downloadUrl: String,
+    val listingUrl: String,
+    val isMozillaSigned: Boolean,
 )
 
 data class StreamPreviewRequest(
@@ -266,6 +278,9 @@ data class BrowserUiState(
     val pageZoomPercent: Int = 100,
     val detectedMedia: List<DetectedMediaItem> = emptyList(),
     val extensions: List<ExtensionEntry> = emptyList(),
+    val addonSearchResults: List<MozillaAddon> = emptyList(),
+    val addonSearchLoading: Boolean = false,
+    val addonSearchError: String? = null,
     val probingHlsId: String? = null,
     val radarConnected: Boolean = false,
     val radarDiagnostic: String = "Initializing Media Radar…",
