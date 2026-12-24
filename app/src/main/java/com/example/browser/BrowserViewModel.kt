@@ -971,7 +971,7 @@ class BrowserViewModel(
                                     ?: "https://addons.mozilla.org/firefox/addon/$slug/"
                                 add(
                                     MozillaAddon(
-                                        id = addon.optString("id").ifBlank { slug },
+                                        id = addon.optString("guid").ifBlank { addon.optString("id").ifBlank { slug } },
                                         name = addon.optString("name").ifBlank { slug },
                                         summary = addon.optString("summary"),
                                         version = version.optString("version"),
@@ -1013,7 +1013,7 @@ class BrowserViewModel(
         viewModelScope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
-                    val endpoint = "https://addons.mozilla.org/api/v5/addons/recommendations/?app=android&lang=en-US"
+                    val endpoint = "https://addons.mozilla.org/api/v5/addons/search/?app=android&type=extension&sort=recommended,users&lang=en-US&page_size=8"
                     val connection = java.net.URL(endpoint).openConnection() as java.net.HttpURLConnection
                     connection.connectTimeout = 15000
                     connection.readTimeout = 15000
