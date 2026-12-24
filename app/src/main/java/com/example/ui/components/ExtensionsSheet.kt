@@ -90,8 +90,8 @@ fun ExtensionsSheet(
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Add-ons", style = MaterialTheme.typography.headlineMedium, color = palette.textPrimary)
-                    Text("Install and manage Firefox extensions", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
+                    Text("Goat Add-ons", style = MaterialTheme.typography.headlineMedium, color = palette.textPrimary)
+                    Text("Install and manage Goat Add-ons", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
                 }
                 LiquidGlassIconButton(
                     icon = Icons.Rounded.Close,
@@ -102,7 +102,7 @@ fun ExtensionsSheet(
             }
 
             OutlinedButton(onClick = onOpenStore, modifier = Modifier.fillMaxWidth()) {
-                Text("Browse Mozilla Add-ons Store")
+                Text("Browse Goat Add-ons Store")
             }
 
             LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
@@ -112,7 +112,7 @@ fun ExtensionsSheet(
                         OutlinedTextField(
                             value = searchQuery, onValueChange = { searchQuery = it },
                             modifier = Modifier.weight(1f), singleLine = true,
-                            placeholder = { Text("Search Firefox Add-ons") }
+                            placeholder = { Text("Search Goat Add-ons") }
                         )
                         Button(
                             onClick = { onSearchAddons(searchQuery) },
@@ -123,7 +123,7 @@ fun ExtensionsSheet(
                     if (addonSearchLoading) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                            Text("Searching Mozilla Add-ons…", color = palette.textSecondary, style = MaterialTheme.typography.bodySmall)
+                            Text("Searching Goat Add-ons…", color = palette.textSecondary, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                     addonSearchError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
@@ -134,7 +134,7 @@ fun ExtensionsSheet(
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(addon.name, color = palette.textPrimary, style = MaterialTheme.typography.titleSmall)
-                                    Text(addon.summary.ifBlank { "Firefox WebExtension" }, color = palette.textSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                                    Text(addon.summary.ifBlank { "Browser extension" }, color = palette.textSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 2)
                                     Text("v${addon.version} · Mozilla signed", color = palette.textTertiary, style = MaterialTheme.typography.labelSmall)
                                 }
                                 Button(onClick = { onInstallAddon(addon) }, enabled = addon.isMozillaSigned,
@@ -143,7 +143,7 @@ fun ExtensionsSheet(
                             Divider(color = palette.accentBorder)
                         }
                     }
-                    Text("Add-ons are installed by GeckoView. Compatibility depends on the APIs an extension uses; desktop-only Firefox add-ons may not work on Android.", color = palette.textSecondary, style = MaterialTheme.typography.bodySmall)
+                    Text("Add-ons are installed by GeckoView. Compatibility depends on the APIs an extension uses; some desktop-only add-ons may not work on Android.", color = palette.textSecondary, style = MaterialTheme.typography.bodySmall)
                 }
             }
 
@@ -159,7 +159,7 @@ fun ExtensionsSheet(
                 contentPadding = PaddingValues(bottom = 18.dp)
             ) {
                 if (extensions.isEmpty()) {
-                    item { Text("No extensions installed. Search Mozilla Add-ons above to get started.", color = palette.textSecondary, style = MaterialTheme.typography.bodySmall) }
+                    item { Text("No add-ons installed. Search Goat Add-ons above to get started.", color = palette.textSecondary, style = MaterialTheme.typography.bodySmall) }
                 }
                 items(extensions, key = { it.id }) { ext ->
                     val expanded = ext.id in expandedIds
@@ -232,7 +232,7 @@ fun ExtensionsSheet(
                                 Text(
                                     buildString {
                                         append(if (ext.temporary) "Temporary install" else "Persistent install")
-                                        if (ext.amoListingUrl != null) append(" · Mozilla Add-ons listing available")
+                                        if (ext.amoListingUrl != null) append(" · Add-on store listing available")
                                     },
                                     color = palette.textTertiary, style = MaterialTheme.typography.labelSmall
                                 )
