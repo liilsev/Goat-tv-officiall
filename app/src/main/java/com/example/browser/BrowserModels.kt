@@ -196,6 +196,7 @@ data class ExtensionEntry(
     val homepageUrl: String? = null,
     val amoListingUrl: String? = null,
     val temporary: Boolean = false,
+    val hasAction: Boolean = false,
 )
 
 data class MozillaAddon(

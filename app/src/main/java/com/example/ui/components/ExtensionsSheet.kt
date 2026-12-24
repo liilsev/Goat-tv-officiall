@@ -69,6 +69,7 @@ fun ExtensionsSheet(
     onInstallAddon: (MozillaAddon) -> Unit,
     onUninstallExtension: (String) -> Unit,
     onOpenExtensionOptions: (String) -> Unit,
+    onOpenExtensionPopup: (String) -> Unit,
     onSetPrivateAccess: (String, Boolean) -> Unit,
     onUpdatePermissions: (String, List<String>, List<String>, Boolean) -> Unit,
     onDismiss: () -> Unit,
@@ -186,7 +187,8 @@ fun ExtensionsSheet(
                                     Icon(Icons.Rounded.ExpandMore, null, tint = palette.textSecondary)
                                 }
                                 Spacer(Modifier.weight(1f))
-                                if (!ext.optionsUrl.isNullOrBlank()) OutlinedButton(onClick = { onOpenExtensionOptions(ext.id) }) { Text("Options") }
+                                if (ext.enabled && ext.hasAction) OutlinedButton(onClick = { onOpenExtensionPopup(ext.id) }) { Text("Open") }
+                                if (ext.enabled && !ext.optionsUrl.isNullOrBlank()) OutlinedButton(onClick = { onOpenExtensionOptions(ext.id) }) { Text("Options") }
                                 if (!ext.isBuiltIn) TextButton(onClick = { onUninstallExtension(ext.id) }) {
                                     Text("Remove", color = MaterialTheme.colorScheme.error)
                                 }

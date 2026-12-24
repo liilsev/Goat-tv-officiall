@@ -126,6 +126,8 @@ class GeckoBrowserEngine(
                 .javaScriptEnabled(javaScriptEnabled)
                 .consoleOutput(false)
                 .aboutConfigEnabled(false)
+                // Lets "Add to Firefox" work on addons.mozilla.org.
+                .extensionsWebAPIEnabled(true)
                 .automaticFontSizeAdjustment(true)
                 .contentBlocking(contentBlockingSettings)
                 .preferredColorScheme(GeckoRuntimeSettings.COLOR_SCHEME_SYSTEM)
@@ -355,7 +357,7 @@ class GeckoBrowserEngine(
         ): GeckoResult<WebExtension.PermissionPromptResponse> {
             val result = GeckoResult<WebExtension.PermissionPromptResponse>()
             postMain {
-                val activity = attachedView?.context?.let { findActivity(it) }
+                val activity = hostActivity?.get()
                 if (activity == null || activity.isFinishing) {
                     result.complete(WebExtension.PermissionPromptResponse(false, false, false))
                 } else {
@@ -391,7 +393,7 @@ class GeckoBrowserEngine(
         ): GeckoResult<AllowOrDeny> {
             val result = GeckoResult<AllowOrDeny>()
             postMain {
-                val activity = attachedView?.context?.let { findActivity(it) }
+                val activity = hostActivity?.get()
                 if (activity == null || activity.isFinishing) {
                     result.complete(AllowOrDeny.DENY)
                 } else {
@@ -410,6 +412,128 @@ class GeckoBrowserEngine(
                 }
             }
             return result
+        }
+    }
+
+    // Toolbar popups, options pages and tabs that extensions ask for.
+    private val extensionActions = ConcurrentHashMap<String, WebExtension.Action>()
+    private val delegatedExtensions = ConcurrentHashMap<String, WebExtension>()
+    private var extensionDialog: android.app.Dialog? = null
+
+    private fun attachExtensionDelegates() {
+        delegatedExtensions.keys.retainAll(installedExtensions.keys)
+        extensionActions.keys.retainAll(installedExtensions.keys)
+        installedExtensions.values.filter { it.id != MEDIA_RADAR_ID }.forEach { extension ->
+            // Attach once per object: setting a delegate reports the action again.
+            if (delegatedExtensions.put(extension.id, extension) !== extension) {
+                extension.setActionDelegate(extensionActionDelegate)
+                extension.setTabDelegate(extensionTabDelegate)
+            }
+        }
+    }
+
+    private fun rememberAction(id: String, action: WebExtension.Action) {
+        if (extensionActions.put(id, action) == null) postExtensionsList()
+    }
+
+    private val extensionActionDelegate = object : WebExtension.ActionDelegate {
+        override fun onBrowserAction(extension: WebExtension, session: GeckoSession?, action: WebExtension.Action) {
+            if (session == null) rememberAction(extension.id, action)
+        }
+
+        override fun onPageAction(extension: WebExtension, session: GeckoSession?, action: WebExtension.Action) {
+            if (session == null && !extensionActions.containsKey(extension.id)) rememberAction(extension.id, action)
+        }
+
+        override fun onTogglePopup(extension: WebExtension, action: WebExtension.Action): GeckoResult<GeckoSession>? =
+            popupFor(extension)
+
+        override fun onOpenPopup(extension: WebExtension, action: WebExtension.Action): GeckoResult<GeckoSession>? =
+            popupFor(extension)
+    }
+
+    private val extensionTabDelegate = object : WebExtension.TabDelegate {
+        override fun onNewTab(
+            source: WebExtension,
+            createDetails: WebExtension.CreateTabDetails
+        ): GeckoResult<GeckoSession>? {
+            createDetails.url?.let { url -> mainHandler.post { openExtensionLink(url) } }
+            return null
+        }
+
+        override fun onOpenOptionsPage(source: WebExtension) {
+            mainHandler.post { openExtensionOptions(source.id) }
+        }
+    }
+
+    private fun popupFor(extension: WebExtension): GeckoResult<GeckoSession>? {
+        val session = showExtensionWindow(extension.metaData.name ?: extension.id) ?: return null
+        return GeckoResult.fromValue(session)
+    }
+
+    private fun openExtensionLink(url: String) {
+        if (url.startsWith("http://") || url.startsWith("https://")) {
+            extensionDialog?.dismiss()
+            listener.onNewTabRequested(url, false)
+        } else {
+            showExtensionWindow("Extension")?.loadUri(url)
+        }
+    }
+
+    private fun showExtensionWindow(title: String): GeckoSession? {
+        val activity = hostActivity?.get()?.takeUnless { it.isFinishing } ?: return null
+        val currentRuntime = runtime ?: return null
+        extensionDialog?.dismiss()
+
+        val session = GeckoSession()
+        val dialog = android.app.Dialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar)
+        session.contentDelegate = object : GeckoSession.ContentDelegate {
+            override fun onCloseRequest(session: GeckoSession) {
+                dialog.dismiss()
+            }
+        }
+        session.navigationDelegate = object : GeckoSession.NavigationDelegate {
+            override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession>? {
+                mainHandler.post { openExtensionLink(uri) }
+                return null
+            }
+        }
+        // Reuse the tab prompts so dropdowns and file pickers work.
+        session.promptDelegate = sessions.values.firstOrNull()?.promptDelegate
+        session.open(currentRuntime)
+
+        val view = GeckoView(activity)
+        val close = android.widget.Button(activity).apply {
+            text = "Close " + title
+            setOnClickListener { dialog.dismiss() }
+        }
+        val root = android.widget.LinearLayout(activity).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            fitsSystemWindows = true
+            addView(close, android.widget.LinearLayout.LayoutParams(-1, -2))
+            addView(view, android.widget.LinearLayout.LayoutParams(-1, 0, 1f))
+        }
+        view.setSession(session)
+        dialog.setContentView(root)
+        dialog.setOnDismissListener {
+            view.releaseSession()
+            session.close()
+            if (extensionDialog === dialog) extensionDialog = null
+        }
+        extensionDialog = dialog
+        dialog.show()
+        return session
+    }
+
+    override fun openExtensionPopup(id: String) {
+        postMain { extensionActions[id]?.click() }
+    }
+
+    override fun openExtensionOptions(id: String) {
+        postMain {
+            val extension = installedExtensions[id] ?: return@postMain
+            val url = extension.metaData.optionsPageUrl ?: return@postMain
+            showExtensionWindow(extension.metaData.name ?: id)?.loadUri(url)
         }
     }
 
@@ -452,10 +576,14 @@ class GeckoBrowserEngine(
                 creatorName = ext.metaData.creatorName.orEmpty(),
                 homepageUrl = ext.metaData.homepageUrl,
                 amoListingUrl = ext.metaData.amoListingUrl,
-                temporary = ext.metaData.temporary
+                temporary = ext.metaData.temporary,
+                hasAction = extensionActions.containsKey(ext.id)
             )
         }
-        postMain { listener.onExtensionsUpdated(entries) }
+        postMain {
+            attachExtensionDelegates()
+            listener.onExtensionsUpdated(entries)
+        }
     }
 
     override fun createSession(tab: BrowserTab, trackingProtectionEnabled: Boolean) {
@@ -1166,6 +1294,11 @@ class GeckoBrowserEngine(
     override fun attachTabToView(tabId: String, view: View?) {
         val geckoView = view as? GeckoView ?: return
         val targetSession = sessions[tabId] ?: return
+        // Tell extensions which tab is current.
+        runtime?.webExtensionController?.let { controller ->
+            sessions.forEach { (id, session) -> if (id != tabId) controller.setTabActive(session, false) }
+            controller.setTabActive(targetSession, true)
+        }
         if (attachedView === geckoView && attachedTabId == tabId && geckoView.session === targetSession) return
         attachedView = geckoView
         attachedTabId = tabId
@@ -1212,6 +1345,8 @@ class GeckoBrowserEngine(
     }
 
     companion object {
+        /** Set by MainActivity; extension dialogs need it even on the home page. */
+        var hostActivity: java.lang.ref.WeakReference<android.app.Activity>? = null
         private const val TAG = "GoatGeckoEngine"
         const val MEDIA_RADAR_ID = "media-radar@goatbrowser.app"
         const val NATIVE_APP_ID = "goat_media_radar"

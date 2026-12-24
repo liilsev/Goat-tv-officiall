@@ -86,6 +86,8 @@ interface BrowserEngine {
     fun setExtensionPrivateAccess(id: String, allowed: Boolean) {}
     fun updateExtensionPermissions(id: String, permissions: List<String>, origins: List<String>, grant: Boolean, onResult: (String) -> Unit) { onResult("Permission management unavailable") }
     fun installExtensionFromUrl(url: String, onResult: (String) -> Unit)
+    fun openExtensionPopup(id: String) {}
+    fun openExtensionOptions(id: String) {}
     fun uninstallExtension(id: String, onResult: (String) -> Unit) { onResult("Extension removal is unavailable") }
     fun findInPage(tabId: String, query: String, backwards: Boolean = false)
     fun clearFindInPage(tabId: String)

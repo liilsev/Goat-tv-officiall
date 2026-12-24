@@ -1012,15 +1012,11 @@ class BrowserViewModel(
     }
 
     fun openExtensionOptions(id: String) {
-        val extension = _uiState.value.extensions.firstOrNull { it.id == id }
-        val optionsUrl = extension?.optionsUrl
-        if (optionsUrl.isNullOrBlank()) {
-            showToast("This extension does not provide an options page.")
-            return
-        }
-        val tab = _uiState.value.activeTab ?: return
-        if (extension.optionsOpenInTab) openNewTab(url = optionsUrl, isPrivate = tab.isPrivate)
-        else navigateTab(tab.id, optionsUrl)
+        engine.openExtensionOptions(id)
+    }
+
+    fun openExtensionPopup(id: String) {
+        engine.openExtensionPopup(id)
     }
 
     // ---- UI Overlays & Editing ----

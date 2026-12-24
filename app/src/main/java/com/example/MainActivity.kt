@@ -146,6 +146,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.example.browser.GeckoBrowserEngine.hostActivity = java.lang.ref.WeakReference(this)
         enableEdgeToEdge()
         viewModel.initialize(applicationContext, intent?.dataString)
         viewModel.openOverlayFromNotification(intent?.getStringExtra(BrowserNotifications.EXTRA_OPEN_OVERLAY))
@@ -891,6 +892,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         onInstallAddon = viewModel::installMozillaAddon,
                         onUninstallExtension = viewModel::uninstallExtension,
                         onOpenExtensionOptions = viewModel::openExtensionOptions,
+                        onOpenExtensionPopup = viewModel::openExtensionPopup,
                         onSetPrivateAccess = viewModel::setExtensionPrivateAccess,
                         onUpdatePermissions = viewModel::updateExtensionPermissions,
                         onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) }
