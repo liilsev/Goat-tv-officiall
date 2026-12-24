@@ -129,6 +129,9 @@ fun ExtensionsSheet(
                     addonSearchError?.let {
                         Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
+                    if (!addonSearchLoading && searchQuery.trim().length >= 2 && addonResults.isEmpty() && addonSearchError == null) {
+                        Text("No matching add-ons found.", color = palette.textSecondary, style = MaterialTheme.typography.bodySmall)
+                    }
                     Text(
                         "Only Mozilla-signed XPI packages can be installed. Android compatibility varies by add-on; GeckoView checks the package and requested permissions before installation.",
                         style = MaterialTheme.typography.bodySmall,
@@ -187,7 +190,7 @@ fun ExtensionsSheet(
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(addon.name, style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
                                     Text(addon.summary.ifBlank { "Firefox WebExtension" }, style = MaterialTheme.typography.bodySmall, color = palette.textSecondary, maxLines = 3)
-                                    Text("v${addon.version} • Mozilla-signed", style = MaterialTheme.typography.labelSmall, color = palette.textTertiary)
+                                    Text("v${addon.version} • ${if (addon.isMozillaSigned) "Mozilla-signed" else "not Mozilla-signed"}", style = MaterialTheme.typography.labelSmall, color = palette.textTertiary)
                                 }
                                 Button(
                                     onClick = { onInstallAddon(addon) },
