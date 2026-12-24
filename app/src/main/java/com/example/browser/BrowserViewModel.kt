@@ -198,7 +198,7 @@ class BrowserViewModel(
                             displayName = prefs.telegramDisplayName,
                             adminStatus = prefs.telegramAdminStatus,
                             adminReason = prefs.telegramAdminReason,
-                            pairingCode = prefs.telegramPairingCode.ifBlank { state.telegram.pairingCode },
+                            pairingCode = "",
                         ),
                     )
                 }
@@ -771,82 +771,67 @@ class BrowserViewModel(
         _uiState.update { it.copy(streamPreview = null) }
     }
 
-    // ---- Telegram @ReelRelay_yt_bot Integration ----
+    // ---- Telegram OIDC integration ----
 
     fun ensureTelegramPairingDeepLink(onReady: (String) -> Unit) {
-        val existing = _uiState.value.telegram.pairingCode.ifBlank { ReelRelayParser.generatePairingCode() }
-        _uiState.update { it.copy(telegram = it.telegram.copy(pairingCode = existing)) }
+        onReady(telegramClient.authStartUrl)
+    }
+
+    fun completeTelegramLogin(sessionToken: String) {
+        if (sessionToken.isBlank()) return
+        _uiState.update { it.copy(telegram = it.telegram.copy(isBusy = true)) }
         viewModelScope.launch {
-            preferences.setTelegramPairingCode(existing)
-            onReady(ReelRelayParser.buildPairingDeepLink(existing))
+            val result = telegramClient.getProfile(sessionToken)
+            result.onSuccess { user ->
+                preferences.saveTelegramSession(sessionToken)
+                preferences.saveTelegramLink(
+                    userId = user.id.toString(),
+                    username = user.username,
+                    displayName = user.displayName,
+                    adminStatus = com.example.telegram.TelegramAdminStatus.ADMIN.name,
+                    adminReason = "Authenticated securely with Telegram OIDC"
+                )
+                _uiState.update { it.copy(telegram = it.telegram.copy(isBusy = false, pairingCode = "")) }
+                showToast("Telegram connected: ${user.displayName}")
+            }.onFailure { error ->
+                _uiState.update { it.copy(telegram = it.telegram.copy(isBusy = false)) }
+                showToast(error.message ?: "Telegram login could not be verified")
+            }
         }
+    }
+
+    fun handleTelegramAuthError(reason: String) {
+        showToast("Telegram login failed: " + reason.replace("_", " ").take(100))
     }
 
     fun verifyTelegramLink() {
-        if (!telegramClient.isConfigured) {
-            showToast("Set TELEGRAM_BOT_TOKEN in AI Studio Secrets first")
+        val token = preferences.getTelegramSession()
+        if (token.isNullOrBlank()) {
+            showToast("Tap Link Telegram and finish the secure sign-in")
             return
         }
-        val pairingCode = _uiState.value.telegram.pairingCode.ifBlank {
-            showToast("Tap Link Telegram first to send your pairing code to @${ReelRelayParser.BOT_USERNAME}")
-            return
-        }
-        _uiState.update { it.copy(telegram = it.telegram.copy(isBusy = true)) }
-        viewModelScope.launch {
-            val botResult = telegramClient.verifyBotIdentity()
-            if (botResult.isFailure) {
-                _uiState.update { it.copy(telegram = it.telegram.copy(isBusy = false)) }
-                showToast(botResult.exceptionOrNull()?.message ?: "Could not verify bot")
-                return@launch
-            }
-            val botInfo = botResult.getOrNull()
-            val botHandle = botInfo?.username.orEmpty()
-            if (botHandle.isNotBlank() && !botHandle.equals(ReelRelayParser.BOT_USERNAME, ignoreCase = true)) {
-                showToast("Warning: Token belongs to @$botHandle, not @${ReelRelayParser.BOT_USERNAME}")
-            }
-
-            val userResult = telegramClient.findLinkedUserByPairingCode(pairingCode)
-            if (userResult.isFailure) {
-                _uiState.update { it.copy(telegram = it.telegram.copy(isBusy = false)) }
-                showToast(userResult.exceptionOrNull()?.message ?: "Could not read Telegram updates")
-                return@launch
-            }
-            val user = userResult.getOrNull()
-            if (user == null) {
-                _uiState.update { it.copy(telegram = it.telegram.copy(isBusy = false)) }
-                showToast("Code $pairingCode not found yet — open @${ReelRelayParser.BOT_USERNAME} and tap Start")
-                return@launch
-            }
-
-            val adminCheck = telegramClient.checkAdminStatus(user.id)
-            preferences.saveTelegramLink(
-                userId = user.id.toString(),
-                username = user.username,
-                displayName = user.displayName,
-                adminStatus = adminCheck.status.name,
-                adminReason = adminCheck.reason
-            )
-            _uiState.update { it.copy(telegram = it.telegram.copy(isBusy = false)) }
-            val roleSuffix = if (adminCheck.status == com.example.telegram.TelegramAdminStatus.ADMIN) " (Admin)" else ""
-            showToast("Linked ${user.displayName}$roleSuffix")
-        }
+        completeTelegramLogin(token)
     }
 
     fun refreshTelegramAdminStatus() {
-        val current = _uiState.value.telegram
-        val uid = current.userId.toLongOrNull() ?: return
+        val token = preferences.getTelegramSession()
+        if (token.isNullOrBlank()) {
+            showToast("Link Telegram first")
+            return
+        }
         _uiState.update { it.copy(telegram = it.telegram.copy(isBusy = true)) }
         viewModelScope.launch {
-            val adminCheck = telegramClient.checkAdminStatus(uid)
+            val check = telegramClient.checkAdminStatus(token)
+            val current = _uiState.value.telegram
             preferences.saveTelegramLink(
                 userId = current.userId,
                 username = current.username,
                 displayName = current.displayName,
-                adminStatus = adminCheck.status.name,
-                adminReason = adminCheck.reason
+                adminStatus = check.status.name,
+                adminReason = check.reason
             )
             _uiState.update { it.copy(telegram = it.telegram.copy(isBusy = false)) }
-            showToast("Admin status: ${adminCheck.status.label}")
+            showToast("Admin status: ${check.status.label}")
         }
     }
 
@@ -863,45 +848,31 @@ class BrowserViewModel(
         formatLabel: String = "",
         pageUrl: String = "",
     ) {
-        if (!telegramClient.isConfigured) {
-            showToast("Set TELEGRAM_BOT_TOKEN in AI Studio Secrets to send to @${ReelRelayParser.BOT_USERNAME}")
-            return
-        }
-        val uid = _uiState.value.telegram.userId.toLongOrNull()
-        if (uid == null || uid <= 0L) {
+        val token = preferences.getTelegramSession()
+        if (token.isNullOrBlank()) {
             setOverlay(BrowserOverlay.SETTINGS)
-            showToast("Link Telegram in Settings first to send links silently")
+            showToast("Link Telegram in Settings first")
             return
         }
         viewModelScope.launch {
-            val result = telegramClient.sendDownloadLink(
-                chatId = uid,
-                url = url,
-                title = title,
-                formatLabel = formatLabel,
-                pageUrl = pageUrl
-            )
-            result.onSuccess { msg -> showToast(msg) }
-                .onFailure { err -> showToast(err.message ?: "Failed to send to @${ReelRelayParser.BOT_USERNAME}") }
+            telegramClient.sendDownloadLink(token, url, title, formatLabel, pageUrl)
+                .onSuccess { showToast(it) }
+                .onFailure { showToast(it.message ?: "Failed to send to @${ReelRelayParser.BOT_USERNAME}") }
         }
     }
 
     fun sendTelegramTestPing() {
-        if (!telegramClient.isConfigured) {
-            showToast("Set TELEGRAM_BOT_TOKEN in AI Studio Secrets first")
-            return
-        }
-        val uid = _uiState.value.telegram.userId.toLongOrNull()
-        if (uid == null || uid <= 0L) {
+        val token = preferences.getTelegramSession()
+        if (token.isNullOrBlank()) {
             showToast("Link Telegram first")
             return
         }
         _uiState.update { it.copy(telegram = it.telegram.copy(isBusy = true)) }
         viewModelScope.launch {
-            val res = telegramClient.sendTextMessage(uid, "Goat Browser connected to @${ReelRelayParser.BOT_USERNAME} ✅")
+            val result = telegramClient.sendTextMessage(token, "Goat Browser connected to @${ReelRelayParser.BOT_USERNAME} ✅")
             _uiState.update { it.copy(telegram = it.telegram.copy(isBusy = false)) }
-            res.onSuccess { showToast("Test message sent silently to @${ReelRelayParser.BOT_USERNAME}") }
-                .onFailure { err -> showToast(err.message ?: "Test message failed") }
+            result.onSuccess { showToast("Test message sent to Telegram") }
+                .onFailure { showToast(it.message ?: "Test message failed") }
         }
     }
 
