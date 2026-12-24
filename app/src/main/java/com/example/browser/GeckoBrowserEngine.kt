@@ -3,6 +3,7 @@ package com.example.browser
 import org.mozilla.geckoview.BasicSelectionActionDelegate
 import android.content.Context
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
 import android.util.Log
 import android.view.View
@@ -44,6 +45,8 @@ class GeckoBrowserEngine(
     private val lastForwardState = ConcurrentHashMap<String, Boolean>()
     private val installedExtensions = ConcurrentHashMap<String, WebExtension>()
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val extensionThread = HandlerThread("GoatExtensionManager").apply { start() }
+    private val extensionHandler = Handler(extensionThread.looper)
     private var attachedView: GeckoView? = null
     private var attachedTabId: String? = null
     private var mediaRadarEnabled: Boolean = true
@@ -130,6 +133,7 @@ class GeckoBrowserEngine(
 
             appContext = context.applicationContext
             runtime = GeckoRuntime.create(context.applicationContext, runtimeSettings)
+            runtime?.webExtensionController?.setPromptDelegate(extensionPromptDelegate)
             isReady = true
             postMain { listener.onRadarDiagnostic("Runtime ready • Installing Media Radar ext…") }
             installBuiltInMediaRadar()
@@ -161,6 +165,7 @@ class GeckoBrowserEngine(
                             }
                         }
                         postExtensionsList()
+                        refreshInstalledExtensions()
                         postMain {
                             listener.onRadarStatusChanged(true)
                             listener.onRadarDiagnostic("Ext v1.4 installed • Listening")
@@ -311,6 +316,91 @@ class GeckoBrowserEngine(
         }
     }
 
+    private fun refreshInstalledExtensions() {
+        val controller = runtime?.webExtensionController ?: return
+        extensionHandler.post {
+            controller.list().accept(
+                { extensions ->
+                    installedExtensions.clear()
+                    (extensions ?: emptyList()).forEach { extension ->
+                        installedExtensions[extension.id] = extension
+                        if (extension.id == MEDIA_RADAR_ID) {
+                            extension.setMessageDelegate(radarMessageDelegate, NATIVE_APP_ID)
+                            sessions.values.forEach { session ->
+                                runCatching {
+                                    session.webExtensionController.setMessageDelegate(
+                                        extension, radarMessageDelegate, NATIVE_APP_ID
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    postExtensionsList()
+                },
+                { error ->
+                    Log.w(TAG, "Could not restore installed extensions: ${error?.message}")
+                    postExtensionsList()
+                }
+            )
+        }
+    }
+
+    private val extensionPromptDelegate = object : WebExtensionController.PromptDelegate {
+        override fun onInstallPromptRequest(
+            extension: WebExtension,
+            permissions: Array<out String>,
+            origins: Array<out String>,
+            dataCollectionPermissions: Array<out String>
+        ): GeckoResult<WebExtension.PermissionPromptResponse> {
+            val result = GeckoResult<WebExtension.PermissionPromptResponse>()
+            postMain {
+                val activity = attachedView?.context?.let { findActivity(it) }
+                if (activity == null || activity.isFinishing) {
+                    result.complete(WebExtension.PermissionPromptResponse(false, false, false))
+                } else {
+                    val requested = buildList {
+                        permissions.forEach { add("Permission: " + it) }
+                        origins.forEach { add("Website access: " + it) }
+                        dataCollectionPermissions.forEach { add("Data collection: " + it) }
+                    }.ifEmpty { listOf("No additional permissions listed by GeckoView") }
+                    android.app.AlertDialog.Builder(activity)
+                        .setTitle("Install " + (extension.metaData.name ?: extension.id) + "?")
+                        .setMessage("Requested access:\n\n" + requested.joinToString("\n") +
+                            "\n\nOnly install extensions you trust.")
+                        .setNegativeButton("Cancel") { _, _ ->
+                            result.complete(WebExtension.PermissionPromptResponse(false, false, false))
+                        }
+                        .setPositiveButton("Install") { _, _ ->
+                            result.complete(WebExtension.PermissionPromptResponse(true, false, false))
+                        }
+                        .setOnCancelListener {
+                            result.complete(WebExtension.PermissionPromptResponse(false, false, false))
+                        }
+                        .show()
+                }
+            }
+            return result
+        }
+    }
+
+    private fun extensionOptionsUrl(extension: WebExtension): String? {
+        val metadata = extension.metaData
+        for (fieldName in listOf("optionsPageUrl", "optionsUrl")) {
+            val value = runCatching {
+                metadata.javaClass.getField(fieldName).get(metadata) as? String
+            }.getOrNull()?.takeIf { it.isNotBlank() }
+            if (value != null) return value
+        }
+        return null
+    }
+
+    private fun extensionOptionsOpenInTab(extension: WebExtension): Boolean {
+        return runCatching {
+            extension.metaData.javaClass.getField("openOptionsPageInTab")
+                .getBoolean(extension.metaData)
+        }.getOrDefault(true)
+    }
+
     private fun postExtensionsList() {
         val entries = installedExtensions.values.map { ext ->
             ExtensionEntry(
@@ -320,7 +410,9 @@ class GeckoBrowserEngine(
                 version = ext.metaData.version ?: "1.2.0",
                 enabled = ext.metaData.enabled,
                 isBuiltIn = ext.id == MEDIA_RADAR_ID,
-                permissions = ext.metaData.requiredPermissions.toList()
+                permissions = ext.metaData.requiredPermissions.toList(),
+                optionsUrl = extensionOptionsUrl(ext),
+                optionsOpenInTab = extensionOptionsOpenInTab(ext)
             )
         }
         postMain { listener.onExtensionsUpdated(entries) }
@@ -917,37 +1009,71 @@ class GeckoBrowserEngine(
     }
 
     override fun setExtensionEnabled(id: String, enabled: Boolean) {
-        val ext = installedExtensions[id] ?: return
         val controller = runtime?.webExtensionController ?: return
-        val task = if (enabled) controller.enable(ext, WebExtensionController.EnableSource.USER)
-        else controller.disable(ext, WebExtensionController.EnableSource.USER)
-        task.accept(
-            { updated ->
-                if (updated != null) installedExtensions[updated.id] = updated
-                postExtensionsList()
-            },
-            { err -> Log.w(TAG, "Extension toggle warning: ${err?.message}") }
-        )
+        extensionHandler.post {
+            val ext = installedExtensions[id] ?: return@post
+            val task = if (enabled) controller.enable(ext, WebExtensionController.EnableSource.USER)
+            else controller.disable(ext, WebExtensionController.EnableSource.USER)
+            task.accept(
+                { updated ->
+                    if (updated != null) installedExtensions[updated.id] = updated
+                    postExtensionsList()
+                },
+                { err -> Log.w(TAG, "Extension toggle warning: ${err?.message}") }
+            )
+        }
     }
 
     override fun installExtensionFromUrl(url: String, onResult: (String) -> Unit) {
         val controller = runtime?.webExtensionController
         if (controller == null) {
-            onResult("GeckoView engine is not active on this device")
+            postMain { onResult("GeckoView engine is not active on this device") }
             return
         }
-        controller.install(url).accept(
-            { ext ->
-                if (ext != null) {
-                    installedExtensions[ext.id] = ext
-                    postExtensionsList()
-                    postMain { onResult("Installed ${ext.metaData.name ?: ext.id}") }
+        extensionHandler.post {
+            controller.install(url, WebExtensionController.INSTALLATION_METHOD_MANAGER).accept(
+                { ext ->
+                    if (ext != null) {
+                        installedExtensions[ext.id] = ext
+                        refreshInstalledExtensions()
+                        postMain { onResult("Installed " + (ext.metaData.name ?: ext.id)) }
+                    } else {
+                        postMain { onResult("Install failed: GeckoView returned no extension") }
+                    }
+                },
+                { err ->
+                    Log.e(TAG, "WebExtension install failed for " + url, err)
+                    postMain {
+                        onResult("Install failed: " + (err?.message ?: err?.javaClass?.simpleName ?: "Unknown GeckoView error"))
+                    }
                 }
-            },
-            { err ->
-                postMain { onResult("Install failed: ${err?.message ?: "Invalid XPI"}") }
+            )
+        }
+    }
+
+    override fun uninstallExtension(id: String, onResult: (String) -> Unit) {
+        val controller = runtime?.webExtensionController
+        if (controller == null) {
+            postMain { onResult("GeckoView engine is not active") }
+            return
+        }
+        extensionHandler.post {
+            val extension = installedExtensions[id]
+            if (extension == null || extension.isBuiltIn) {
+                postMain { onResult("This extension cannot be removed") }
+                return@post
             }
-        )
+            controller.uninstall(extension).accept(
+                {
+                    installedExtensions.remove(id)
+                    postExtensionsList()
+                    postMain { onResult("Extension removed") }
+                },
+                { error ->
+                    postMain { onResult("Remove failed: " + (error?.message ?: "Unknown GeckoView error")) }
+                }
+            )
+        }
     }
 
     override fun findInPage(tabId: String, query: String, backwards: Boolean) {
@@ -1005,6 +1131,7 @@ class GeckoBrowserEngine(
         lastBackState.clear()
         lastForwardState.clear()
         installedExtensions.clear()
+        extensionThread.quitSafely()
         runtime?.shutdown()
         runtime = null
         isReady = false
