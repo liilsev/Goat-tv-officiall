@@ -84,6 +84,7 @@ googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.W
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.
 dependencies {
+   implementation("androidx.browser:browser:1.8.0")
   coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
   implementation("com.github.shalva97:NewValve:1.6")
   implementation(platform(libs.androidx.compose.bom))
