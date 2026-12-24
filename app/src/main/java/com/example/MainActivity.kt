@@ -895,6 +895,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         onOpenExtensionPopup = viewModel::openExtensionPopup,
                         onSetPrivateAccess = viewModel::setExtensionPrivateAccess,
                         onUpdatePermissions = viewModel::updateExtensionPermissions,
+                        onOpenStore = { viewModel.openNewTab(url = "https://addons.mozilla.org/en-US/firefox/", isPrivate = activeTab.isPrivate) },
                         onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) }
                     )
 
