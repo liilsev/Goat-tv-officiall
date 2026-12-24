@@ -255,9 +255,28 @@ class GeckoBrowserEngine(
         } else {
             ""
         }
-        val effectivePageUrl = listOf(sourceTabUrl, rawPageUrl, fallbackTabUrl)
-            .firstOrNull { it.startsWith("http://") || it.startsWith("https://") }
-            ?: rawPageUrl
+        // Prefer the URL reported by the page script when it identifies a
+        // real content route. tabUrls can lag behind YouTube's SPA navigation
+        // and otherwise leave Media Radar stuck on https://m.youtube.com/.
+        fun pageSpecificity(raw: String): Int {
+            if (!raw.startsWith("http://", true) && !raw.startsWith("https://", true)) return -1
+            val uri = runCatching { android.net.Uri.parse(raw) }.getOrNull() ?: return -1
+            val host = uri.host.orEmpty().lowercase()
+            val path = uri.path.orEmpty().trimEnd('/')
+            val query = uri.queryParameterNames
+            if (host == "youtube.com" || host.endsWith(".youtube.com") ||
+                host == "youtu.be" || host.endsWith(".youtu.be")) {
+                if (path == "/watch" && !uri.getQueryParameter("v").isNullOrBlank()) return 100
+                if (path.startsWith("/shorts/") || path.startsWith("/live/") ||
+                    path.startsWith("/embed/")) return 100
+            }
+            return if (path.isNotBlank() || query.isNotEmpty()) 10 else 0
+        }
+        val effectivePageUrl = listOf(rawPageUrl, sourceTabUrl, fallbackTabUrl)
+            .filter { pageSpecificity(it) >= 0 }
+            .maxByOrNull { pageSpecificity(it) }
+            .orEmpty()
+            .ifBlank { rawPageUrl }
         val sourceHost = UrlNormalizer.extractHost(effectivePageUrl)
 
         val arr = json.optJSONArray("items") ?: return
