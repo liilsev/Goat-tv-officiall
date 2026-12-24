@@ -186,6 +186,16 @@ data class ExtensionEntry(
     val permissions: List<String> = emptyList(),
     val optionsUrl: String? = null,
     val optionsOpenInTab: Boolean = true,
+    val requiredOrigins: List<String> = emptyList(),
+    val optionalPermissions: List<String> = emptyList(),
+    val optionalOrigins: List<String> = emptyList(),
+    val grantedOptionalPermissions: List<String> = emptyList(),
+    val grantedOptionalOrigins: List<String> = emptyList(),
+    val allowedInPrivateBrowsing: Boolean = false,
+    val creatorName: String = "",
+    val homepageUrl: String? = null,
+    val amoListingUrl: String? = null,
+    val temporary: Boolean = false,
 )
 
 data class MozillaAddon(
