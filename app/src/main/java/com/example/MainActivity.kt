@@ -138,6 +138,13 @@ import com.example.ui.designsystem.LocalGlassPalette
 import com.example.ui.theme.GoatBrowserTheme
 import kotlinx.coroutines.delay
 
+private data class TelegramShareDraft(
+    val url: String,
+    val title: String,
+    val format: String,
+    val pageUrl: String
+)
+
 class MainActivity : ComponentActivity() {
 
     private val viewModel: BrowserViewModel by viewModels {
@@ -342,6 +349,10 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
     var pendingPermissionCallback by remember { mutableStateOf<((Boolean) -> Unit)?>(null) }
     var pendingFileCallback by remember { mutableStateOf<((List<Uri>?) -> Unit)?>(null) }
     var hasAutoPromptedPermissions by remember { mutableStateOf(false) }
+    var pendingTelegramShare by remember { mutableStateOf<TelegramShareDraft?>(null) }
+    val requestTelegramShare: (String, String, String, String) -> Unit = { url, title, format, pageUrl ->
+        pendingTelegramShare = TelegramShareDraft(url, title, format, pageUrl)
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -671,7 +682,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                                 viewModel.downloadMedia(url, title, cat, fmt, pageUrl, null)
                             },
                             onSendToTelegram = { url, title, fmt, pageUrl ->
-                                viewModel.sendLinkToTelegramBot(url, title, fmt, pageUrl)
+                                requestTelegramShare(url, title, fmt, pageUrl)
                             },
                             onRestoreSitePlayer = viewModel::restoreSiteVideoPlayer
                         )
@@ -839,7 +850,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                             viewModel.openStreamPreview(url, title, fmt, pageUrl, cat, showDownloadAction = true)
                         },
                         onSendToTelegram = { url, title, fmt, pageUrl ->
-                            viewModel.sendLinkToTelegramBot(url, title, fmt, pageUrl)
+                            requestTelegramShare(url, title, fmt, pageUrl)
                         },
                         onTestManualUrl = viewModel::previewManualUrl,
                         onDownloadAllSubtitles = viewModel::downloadAllSubtitles,
@@ -858,7 +869,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         onTestManualUrl = viewModel::previewManualUrl,
                         onStreamPreview = viewModel::previewDownload,
                         onSendToTelegram = { item ->
-                            viewModel.sendLinkToTelegramBot(item.url, item.fileName, item.format, item.pageUrl)
+                            requestTelegramShare(item.url, item.fileName, item.format, item.pageUrl)
                         },
                         onPause = viewModel::pauseDownload,
                         onResumeOrRetry = viewModel::resumeOrRetryDownload,
@@ -1046,7 +1057,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         viewModel.downloadMedia(url, title, cat, fmt, pageUrl, null)
                     },
                     onSendToTelegram = { url, title, fmt, pageUrl ->
-                        viewModel.sendLinkToTelegramBot(url, title, fmt, pageUrl)
+                        requestTelegramShare(url, title, fmt, pageUrl)
                     },
                     onCopyUrl = { url ->
                         copyTextToClipboard(context, url)
@@ -1062,6 +1073,47 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
             GoatAddonStoreDialog(
                 onDismiss = { showGoatAddonStore = false },
                 onXpiDownload = { url -> viewModel.installExtensionFromUrl(url) }
+            )
+        }
+
+        pendingTelegramShare?.let { draft ->
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { pendingTelegramShare = null },
+                title = { Text("Choose Telegram category") },
+                text = {
+                    androidx.compose.foundation.layout.Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("Select a category for this video.")
+                        listOf(
+                            "Music" to "#music",
+                            "VOD" to "#vod",
+                            "Short drama" to "#shortdrama",
+                            "Series short drama" to "#seriesshortdrama"
+                        ).forEach { (label, hashtag) ->
+                            androidx.compose.material3.TextButton(
+                                onClick = {
+                                    pendingTelegramShare = null
+                                    viewModel.sendLinkToTelegramBot(
+                                        url = draft.url,
+                                        title = draft.title,
+                                        formatLabel = draft.format,
+                                        pageUrl = draft.pageUrl,
+                                        contentType = hashtag
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(label, modifier = Modifier.fillMaxWidth())
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(onClick = { pendingTelegramShare = null }) {
+                        Text("Cancel")
+                    }
+                }
             )
         }
 
