@@ -169,11 +169,11 @@ class BrowserViewModel(
     fun setGlassStyle(style: GlassStyle) { viewModelScope.launch { preferences.setGlassStyle(style) } }
     fun setCornerStyle(style: CornerStyle) { viewModelScope.launch { preferences.setCornerStyle(style) } }
 
-    val themeMode: StateFlow<ThemeMode> = MutableStateFlow(ThemeMode.DARK).also { out ->
+    val themeMode: StateFlow<ThemeMode> = MutableStateFlow(ThemeMode.SYSTEM).also { out ->
         viewModelScope.launch {
             preferences.stateFlow.collect { prefs ->
                 out.value = prefs.themeMode
-                GoatRuntime.setTheme(prefs.themeMode, prefs.glassStyle)
+                GoatRuntime.setTheme(prefs.themeMode, prefs.glassStyle, prefs.colorTheme)
                 _uiState.update { state ->
                     state.copy(
                         searchEngine = SearchEngine.GOAT_SEARCH,

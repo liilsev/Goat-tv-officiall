@@ -157,6 +157,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // The splash theme is only for the start screen.
+        setTheme(R.style.Theme_GoatBrowser)
         super.onCreate(savedInstanceState)
         com.example.browser.GeckoBrowserEngine.hostActivity = java.lang.ref.WeakReference(this)
         enableEdgeToEdge()

@@ -99,7 +99,7 @@ open class LinkTabActivity : ComponentActivity() {
 
         lifecycleScope.launch {
             val prefs = (application as GoatBrowserApp).preferences.stateFlow.first()
-            GoatRuntime.setTheme(prefs.themeMode, prefs.glassStyle)
+            GoatRuntime.setTheme(prefs.themeMode, prefs.glassStyle, prefs.colorTheme)
             val engine = runCatching {
                 GoatRuntime.get(applicationContext, prefs.javaScriptEnabled, prefs.trackingProtectionEnabled)
             }.getOrElse {

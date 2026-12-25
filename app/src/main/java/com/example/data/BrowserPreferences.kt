@@ -28,7 +28,7 @@ private val Context.goatPrefsStore: DataStore<Preferences> by preferencesDataSto
 )
 
 data class BrowserPreferencesState(
-    val themeMode: ThemeMode = ThemeMode.DARK,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val colorTheme: ColorTheme = ColorTheme.PURPLE,
     val glassStyle: GlassStyle = GlassStyle.CLEAR,
     val cornerStyle: CornerStyle = CornerStyle.ROUND,
@@ -100,7 +100,7 @@ class BrowserPreferences(private val context: Context) {
     val stateFlow: Flow<BrowserPreferencesState> = context.goatPrefsStore.data.map { prefs ->
         val theme = prefs[Keys.THEME_MODE]?.let { name ->
             runCatching { ThemeMode.valueOf(name) }.getOrNull()
-        } ?: ThemeMode.DARK
+        } ?: ThemeMode.SYSTEM
         val engine = SearchEngine.GOAT_SEARCH
         BrowserPreferencesState(
             themeMode = theme,

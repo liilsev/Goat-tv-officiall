@@ -129,7 +129,7 @@ object BrowserNotifications {
         val cancelPi = downloadActionPendingIntent(context, ACTION_CANCEL_DOWNLOAD, downloadId, notifId + 1)
 
         val notif = NotificationCompat.Builder(context, CHANNEL_DOWNLOAD_ALERTS)
-            .setSmallIcon(R.drawable.goat_emblem_icon)
+            .setSmallIcon(R.drawable.ic_stat_goat)
             .setContentTitle("Download started • $format")
             .setContentText(fileName)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -170,7 +170,7 @@ object BrowserNotifications {
         val cancelPi = downloadActionPendingIntent(context, ACTION_CANCEL_DOWNLOAD, downloadId, notifId + 2)
 
         val builder = NotificationCompat.Builder(context, CHANNEL_DOWNLOAD_PROGRESS)
-            .setSmallIcon(R.drawable.goat_emblem_icon)
+            .setSmallIcon(R.drawable.ic_stat_goat)
             .setContentTitle(fileName)
             .setContentText("$sizePart$speedPart")
             .setProgress(100, progress, total <= 0L)
@@ -198,7 +198,7 @@ object BrowserNotifications {
         val cancelPi = downloadActionPendingIntent(context, ACTION_CANCEL_DOWNLOAD, downloadId, notifId + 2)
 
         val notif = NotificationCompat.Builder(context, CHANNEL_DOWNLOAD_PROGRESS)
-            .setSmallIcon(R.drawable.goat_emblem_icon)
+            .setSmallIcon(R.drawable.ic_stat_goat)
             .setContentTitle("Paused • $fileName")
             .setContentText("Tap Resume to continue downloading")
             .setOngoing(false)
@@ -229,7 +229,7 @@ object BrowserNotifications {
         val detail = subtitleLabel ?: "$fileName • ${MediaFormatHelper.formatBytes(sizeBytes)}"
 
         val notif = NotificationCompat.Builder(context, CHANNEL_DOWNLOAD_ALERTS)
-            .setSmallIcon(R.drawable.goat_emblem_icon)
+            .setSmallIcon(R.drawable.ic_stat_goat)
             .setContentTitle("Download complete")
             .setContentText(detail)
             .setStyle(NotificationCompat.BigTextStyle().bigText(detail))
@@ -254,7 +254,7 @@ object BrowserNotifications {
         val retryPi = downloadActionPendingIntent(context, ACTION_RESUME_DOWNLOAD, downloadId, notifId + 4)
 
         val notif = NotificationCompat.Builder(context, CHANNEL_DOWNLOAD_ALERTS)
-            .setSmallIcon(R.drawable.goat_emblem_icon)
+            .setSmallIcon(R.drawable.ic_stat_goat)
             .setContentTitle("Download failed • $fileName")
             .setContentText(reason)
             .setStyle(NotificationCompat.BigTextStyle().bigText(reason))
@@ -284,7 +284,7 @@ object BrowserNotifications {
         val body = if (host.isNotBlank()) "$summaryLabel on $host" else summaryLabel
 
         val notif = NotificationCompat.Builder(context, CHANNEL_MEDIA_ALERTS)
-            .setSmallIcon(R.drawable.goat_emblem_icon)
+            .setSmallIcon(R.drawable.ic_stat_goat)
             .setContentTitle(title)
             .setContentText(body)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -305,7 +305,7 @@ object BrowserNotifications {
         val openDownloads = openOverlayPendingIntent(context, OVERLAY_DOWNLOADS, notifId)
 
         val notif = NotificationCompat.Builder(context, CHANNEL_DOWNLOAD_ALERTS)
-            .setSmallIcon(R.drawable.goat_emblem_icon)
+            .setSmallIcon(R.drawable.ic_stat_goat)
             .setContentTitle(title)
             .setContentText(fileName)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -324,7 +324,7 @@ object BrowserNotifications {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         val openDownloads = openOverlayPendingIntent(context, OVERLAY_DOWNLOADS, TEST_NOTIF_ID)
         val notif = NotificationCompat.Builder(context, CHANNEL_DOWNLOAD_ALERTS)
-            .setSmallIcon(R.drawable.goat_emblem_icon)
+            .setSmallIcon(R.drawable.ic_stat_goat)
             .setContentTitle("Goat Browser notifications active")
             .setContentText("Pop-up alerts for downloads & websites are ready.")
             .setPriority(NotificationCompat.PRIORITY_HIGH)

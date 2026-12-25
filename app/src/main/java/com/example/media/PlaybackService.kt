@@ -100,7 +100,7 @@ class PlaybackService : Service() {
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
         val notification = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_goat)
             .setContentTitle(info?.title.orEmpty())
             .setContentText(info?.artist.orEmpty())
             .setSubText(info?.album?.ifBlank { null })

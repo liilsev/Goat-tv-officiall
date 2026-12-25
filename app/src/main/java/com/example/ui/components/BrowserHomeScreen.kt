@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -83,6 +84,7 @@ fun BrowserHomeScreen(
                     modifier = Modifier
                         .size(76.dp)
                         .clip(RoundedCornerShape(22.dp))
+                        .background(Color.White)
                         .border(
                             width = 1.5.dp,
                             color = accent.copy(alpha = 0.75f),
@@ -92,8 +94,8 @@ fun BrowserHomeScreen(
                     Image(
                         painter = painterResource(id = R.drawable.goat_emblem_icon),
                         contentDescription = stringResource(R.string.label_logo_cd),
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize().padding(4.dp)
                     )
                 }
                 Text(

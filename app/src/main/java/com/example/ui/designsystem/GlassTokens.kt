@@ -139,6 +139,8 @@ enum class ColorTheme(
     val darkBase: Color,
     val lightBase: Color,
     val wallpaperHue: Float,
+    /** Pure white, strongly blurred glass; always light. */
+    val whiteGlass: Boolean = false,
 ) {
     PURPLE("Purple", Color(0xFF8B5CF6), Color(0xFFB98CFF), Color(0xFF0A0812), Color(0xFFF7F4FC), 0f),
     OCEAN("Ocean", Color(0xFF2563EB), Color(0xFF60A5FA), Color(0xFF060B16), Color(0xFFF2F6FD), -55f),
@@ -147,10 +149,44 @@ enum class ColorTheme(
     CRIMSON("Crimson", Color(0xFFDC2626), Color(0xFFF87171), Color(0xFF130608), Color(0xFFFDF3F3), 95f),
     ROSE("Rose", Color(0xFFDB2777), Color(0xFFF472B6), Color(0xFF12060D), Color(0xFFFDF2F8), 60f),
     AMOLED("AMOLED", Color(0xFF8B5CF6), Color(0xFFB98CFF), Color.Black, Color.White, 0f),
+    TEAL("Teal", Color(0xFF0D9488), Color(0xFF2DD4BF), Color(0xFF041110), Color(0xFFF0FBFA), -90f),
+    SKY("Sky", Color(0xFF0284C7), Color(0xFF38BDF8), Color(0xFF050E15), Color(0xFFF0F9FF), -70f),
+    INDIGO("Indigo", Color(0xFF4F46E5), Color(0xFF818CF8), Color(0xFF080819), Color(0xFFF3F3FE), -25f),
+    LIME("Lime", Color(0xFF65A30D), Color(0xFFA3E635), Color(0xFF0B1004), Color(0xFFF7FCEB), 175f),
+    SUNSET("Sunset", Color(0xFFEA580C), Color(0xFFFB923C), Color(0xFF140A04), Color(0xFFFFF6EF), 115f),
+    CORAL("Coral", Color(0xFFE11D48), Color(0xFFFB7185), Color(0xFF140609), Color(0xFFFFF1F3), 80f),
+    MAGENTA("Magenta", Color(0xFFC026D3), Color(0xFFE879F9), Color(0xFF110516), Color(0xFFFDF4FF), 30f),
+    SLATE("Slate", Color(0xFF475569), Color(0xFF94A3B8), Color(0xFF0B0E13), Color(0xFFF5F7FA), -45f),
+    PEARL("Pearl", Color(0xFF64748B), Color(0xFF94A3B8), Color(0xFF0B0E13), Color(0xFFFFFFFF), -45f, true),
+    SNOW("Snow", Color(0xFF2563EB), Color(0xFF60A5FA), Color(0xFF060B16), Color(0xFFFCFDFF), -55f, true),
+    FROST("Frost", Color(0xFF0891B2), Color(0xFF22D3EE), Color(0xFF041114), Color(0xFFFAFEFF), -80f, true),
+    MINT("Mint", Color(0xFF059669), Color(0xFF34D399), Color(0xFF05110D), Color(0xFFFBFFFD), -115f, true),
+    LILAC("Lilac", Color(0xFF7C3AED), Color(0xFFA78BFA), Color(0xFF0A0812), Color(0xFFFDFCFF), 0f, true),
+    SAKURA("Sakura", Color(0xFFDB2777), Color(0xFFF472B6), Color(0xFF12060D), Color(0xFFFFFBFD), 60f, true),
+    PEACH("Peach", Color(0xFFEA580C), Color(0xFFFDBA74), Color(0xFF140A04), Color(0xFFFFFDFB), 115f, true),
+    CHAMPAGNE("Champagne", Color(0xFFA16207), Color(0xFFEAB308), Color(0xFF120D05), Color(0xFFFFFEF9), 135f, true),
 }
 
 fun GlassPalette.themed(theme: ColorTheme): GlassPalette {
     if (theme == ColorTheme.PURPLE) return this
+    if (theme.whiteGlass) {
+        // Very little tint and a wide blur, so the glass reads as white.
+        return copy(
+            backgroundBase = theme.lightBase,
+            glassFillPrimary = Color.White.copy(alpha = 0.55f),
+            glassFillElevated = Color.White.copy(alpha = 0.72f),
+            glassBarFill = Color.White.copy(alpha = 0.55f),
+            specularTopLeft = Color.White,
+            specularBottomRight = Color.White,
+            accent = theme.accent,
+            accentBright = theme.accent,
+            accentBorder = theme.bright.copy(alpha = 0.44f),
+            accentGlow = theme.bright.copy(alpha = 0.22f),
+            accentContainer = theme.accent.copy(alpha = 0.12f),
+            wallpaperHue = theme.wallpaperHue,
+            blurRadius = 56.dp,
+        )
+    }
     val main = if (isDark) theme.accent else lerp(theme.accent, Color.Black, 0.15f)
     val highlight = if (isDark) theme.bright else theme.accent
     return copy(

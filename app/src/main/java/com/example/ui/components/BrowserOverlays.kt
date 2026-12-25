@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.verticalScroll
 import com.example.ui.designsystem.CornerStyle
 import com.example.ui.designsystem.GlassStyle
@@ -532,41 +534,7 @@ fun SettingsSheet(
                                 )
                             }
                         }
-                        Text("Theme style", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
-                        ColorTheme.entries.chunked(4).forEach { row ->
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                row.forEach { theme ->
-                                    Column(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clickable { onSetColorTheme(theme) }
-                                            .padding(vertical = 4.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(40.dp)
-                                                .background(
-                                                    Brush.linearGradient(
-                                                        listOf(
-                                                            theme.bright,
-                                                            if (theme == ColorTheme.AMOLED) Color.Black else theme.accent
-                                                        )
-                                                    ),
-                                                    CircleShape
-                                                )
-                                                .border(
-                                                    width = if (theme == colorTheme) 3.dp else 1.dp,
-                                                    color = if (theme == colorTheme) palette.textPrimary else palette.hairlineBorder,
-                                                    shape = CircleShape
-                                                )
-                                        )
-                                        Text(theme.label, style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
-                                    }
-                                }
-                                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
-                            }
-                        }
+                        ThemePicker(colorTheme, onSetColorTheme)
                         Text("Glass style", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
                         GlassStyle.entries.chunked(3).forEach { row ->
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -855,5 +823,60 @@ private fun EmptySheetPlaceholder(icon: ImageVector, title: String, subtitle: St
         }
         Text(title, style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
         Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = palette.textSecondary)
+    }
+}
+
+/** All color and white glass themes behind one expandable row. */
+@Composable
+private fun ThemePicker(selected: ColorTheme, onSelect: (ColorTheme) -> Unit) {
+    val palette = LocalGlassPalette.current
+    var expanded by rememberSaveable { mutableStateOf(false) }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { expanded = !expanded }
+            .padding(vertical = 8.dp)
+            .testTag("theme_picker_toggle"),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("Themes", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary, modifier = Modifier.weight(1f))
+        Text(selected.label, style = MaterialTheme.typography.labelLarge, color = palette.accentBright)
+        Text(if (expanded) "  ▲" else "  ▼", style = MaterialTheme.typography.labelLarge, color = palette.textSecondary)
+    }
+    AnimatedVisibility(visible = expanded) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Colors" to false, "White glass (always light)" to true).forEach { (title, white) ->
+                Text(title, style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
+                ColorTheme.entries.filter { it.whiteGlass == white }.chunked(4).forEach { row ->
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { theme ->
+                            Column(
+                                modifier = Modifier.weight(1f).clickable { onSelect(theme) }.padding(vertical = 4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                val colors = when {
+                                    theme.whiteGlass -> listOf(Color.White, Color.White, theme.bright)
+                                    theme == ColorTheme.AMOLED -> listOf(theme.bright, Color.Black)
+                                    else -> listOf(theme.bright, theme.accent)
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .background(Brush.linearGradient(colors), CircleShape)
+                                        .border(
+                                            width = if (theme == selected) 3.dp else 1.dp,
+                                            color = if (theme == selected) palette.textPrimary else palette.hairlineBorder,
+                                            shape = CircleShape
+                                        )
+                                )
+                                Text(theme.label, style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, maxLines = 1)
+                            }
+                        }
+                        repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
     }
 }
