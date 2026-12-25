@@ -163,6 +163,8 @@ class MainActivity : ComponentActivity() {
         val telegramCallback = consumeTelegramAuthIntent(intent)
         viewModel.initialize(applicationContext, if (telegramCallback) null else intent?.dataString)
         viewModel.openOverlayFromNotification(intent?.getStringExtra(BrowserNotifications.EXTRA_OPEN_OVERLAY))
+        // Not again when the activity is recreated.
+        if (savedInstanceState == null) handleQuickLink(intent)
 
         PlaybackService.onCommand = viewModel::sendMediaCommand
         lifecycleScope.launch {
@@ -238,12 +240,20 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         val telegramCallback = consumeTelegramAuthIntent(intent)
+        handleQuickLink(intent)
         intent.getStringExtra(BrowserNotifications.EXTRA_OPEN_OVERLAY)?.let { overlay ->
             viewModel.openOverlayFromNotification(overlay)
         }
         if (!telegramCallback) intent.dataString?.let { url ->
             viewModel.openNewTab(url = url, isPrivate = false)
         }
+    }
+
+    /** Download or Stream chosen in the pop-up over another app. */
+    private fun handleQuickLink(intent: Intent?) {
+        val url = intent?.getStringExtra(QuickLinkActivity.EXTRA_LINK) ?: return
+        val stream = intent.getStringExtra(QuickLinkActivity.EXTRA_LINK_ACTION) == QuickLinkActivity.ACTION_STREAM
+        viewModel.handleCopiedLink(url, stream)
     }
 
     private fun consumeTelegramAuthIntent(intent: Intent?): Boolean {
@@ -1092,7 +1102,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
         CopiedLinkPrompt(
             onDownload = { viewModel.handleCopiedLink(it, stream = false) },
             onStream = { viewModel.handleCopiedLink(it, stream = true) },
-            onSendToBot = { requestTelegramShare(it, "", "", it) }
+            onSendToBot = { url, hashtag -> viewModel.sendLinkToTelegramBot(url = url, pageUrl = url, contentType = hashtag) }
         )
 
         // Keep the add-on catalog in a dedicated in-app dialog, never a browser tab.

@@ -111,6 +111,32 @@
             android:theme="@style/Theme.GoatBrowser"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Bottom pop-up over other apps, from their Share button or the quick settings tile. -->
+        <activity
+            android:name=".QuickLinkActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="Goat: download or stream"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".CopiedLinkTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_link"
+            android:label="Copied link"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <service
             android:name=".GoatCustomTabsService"
             android:exported="true">

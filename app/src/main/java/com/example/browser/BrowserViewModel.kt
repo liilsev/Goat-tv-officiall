@@ -55,6 +55,7 @@ class BrowserViewModel(
 
     private val engine: BrowserEngine = engineFactory?.invoke(this) ?: GeckoBrowserEngine(this)
     private val telegramClient = ReelRelayTelegramClient()
+    private val tabsRestored = kotlinx.coroutines.CompletableDeferred<Unit>()
 
     private val _uiState = MutableStateFlow(
         BrowserUiState(
@@ -277,6 +278,7 @@ class BrowserViewModel(
                     activeTabId = resolvedActiveId,
                 )
             }
+            tabsRestored.complete(Unit)
 
             if (!initialUrl.isNullOrBlank()) {
                 openNewTab(url = initialUrl, isPrivate = false)
@@ -686,6 +688,14 @@ class BrowserViewModel(
 
     /** A copied media file is used directly; a web page is opened so Media Radar can find its video. */
     fun handleCopiedLink(url: String, stream: Boolean) {
+        viewModelScope.launch {
+            // On a cold start, wait for the saved tabs or they would replace the new one.
+            tabsRestored.await()
+            useCopiedLink(url, stream)
+        }
+    }
+
+    private fun useCopiedLink(url: String, stream: Boolean) {
         val category = MediaFormatHelper.inferCategory(url)
         if (category != MediaCategory.OTHER) {
             if (stream && category != MediaCategory.SUBTITLE) previewManualUrl(url) else addManualDownloadUrl(url)
