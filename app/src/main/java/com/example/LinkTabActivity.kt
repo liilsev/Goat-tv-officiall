@@ -3,6 +3,11 @@ package com.example
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import androidx.core.graphics.ColorUtils
+import android.widget.ImageView
+import android.widget.ImageButton
+import android.util.TypedValue
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
@@ -20,6 +25,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -52,6 +58,9 @@ class LinkTabActivity : ComponentActivity() {
 
     private lateinit var header: LinearLayout
     private lateinit var domain: TextView
+    private lateinit var title: TextView
+    private lateinit var root: LinearLayout
+    private val buttons = mutableListOf<ImageButton>()
     private lateinit var progress: ProgressBar
     private lateinit var geckoView: GeckoView
 
@@ -95,6 +104,9 @@ class LinkTabActivity : ComponentActivity() {
         setIntent(intent)
         val url = intent.dataString ?: return
         currentUrl = url
+        pageTitle = ""
+        showTitle()
+        applyColors()
         session?.loadUri(SearchEngineBlocker.redirectIfBlocked(url) ?: url)
     }
 
@@ -132,7 +144,7 @@ class LinkTabActivity : ComponentActivity() {
             ) {
                 if (url.isNullOrBlank() || url == "about:blank") return
                 currentUrl = url
-                domain.text = Uri.parse(url).host?.removePrefix("www.") ?: url
+                domain.text = hostOf(url)
             }
 
             override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) {
@@ -184,6 +196,7 @@ class LinkTabActivity : ComponentActivity() {
         tab.contentDelegate = object : GeckoSession.ContentDelegate {
             override fun onTitleChange(session: GeckoSession, title: String?) {
                 pageTitle = title.orEmpty()
+                showTitle()
             }
 
             override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) {
@@ -255,46 +268,79 @@ class LinkTabActivity : ComponentActivity() {
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
-    private fun headerButton(symbol: String, label: String, onClick: (View) -> Unit) = TextView(this).apply {
-        text = symbol
+    private fun headerButton(icon: Int, label: String, onClick: (View) -> Unit) = ImageButton(this).apply {
+        setImageResource(icon)
         contentDescription = label
-        textSize = 22f
-        setTextColor(Color.WHITE)
-        gravity = Gravity.CENTER
+        scaleType = ImageView.ScaleType.CENTER
+        val ripple = TypedValue()
+        theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, ripple, true)
+        setBackgroundResource(ripple.resourceId)
         setOnClickListener(onClick)
-        layoutParams = LinearLayout.LayoutParams(dp(48), MATCH_PARENT)
+        layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+        buttons.add(this)
+    }
+
+    private fun hostOf(url: String) = Uri.parse(url).host?.removePrefix("www.") ?: url
+
+    private fun showTitle() {
+        title.text = pageTitle
+        title.visibility = if (pageTitle.isBlank()) View.GONE else View.VISIBLE
+    }
+
+    /** Takes the toolbar color of the app that sent the link (Telegram and others pass it). */
+    private fun applyColors() {
+        val bar = 0xFF000000.toInt() or intent.getIntExtra(CustomTabsIntent.EXTRA_TOOLBAR_COLOR, DEFAULT_BAR)
+        val light = ColorUtils.calculateLuminance(bar) > 0.5
+        val content = if (light) Color.parseColor("#1F1F1F") else Color.WHITE
+        root.setBackgroundColor(bar)
+        title.setTextColor(content)
+        domain.setTextColor(ColorUtils.setAlphaComponent(content, 180))
+        buttons.forEach { it.imageTintList = ColorStateList.valueOf(content) }
+        progress.progressTintList = ColorStateList.valueOf(content)
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
+        }
+    }
+
+    private fun titleLine(size: Float) = TextView(this).apply {
+        textSize = size
+        isSingleLine = true
+        ellipsize = TextUtils.TruncateAt.END
     }
 
     private fun buildLayout() {
-        val background = Color.parseColor("#09070F")
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = false
-            isAppearanceLightNavigationBars = false
+        @Suppress("DEPRECATION")
+        run {
+            window.statusBarColor = Color.TRANSPARENT
+            window.navigationBarColor = Color.TRANSPARENT
         }
 
-        domain = TextView(this).apply {
-            text = Uri.parse(currentUrl).host?.removePrefix("www.") ?: currentUrl
-            textSize = 17f
+        title = titleLine(16f).apply {
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
-            isSingleLine = true
-            ellipsize = TextUtils.TruncateAt.END
-            setPadding(dp(8), 0, dp(8), 0)
+            visibility = View.GONE
+        }
+        domain = titleLine(13f).apply { text = hostOf(currentUrl) }
+        val address = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), 0, dp(8), 0)
+            addView(title)
+            addView(domain)
             layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
         }
         header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(4), 0, dp(4), 0)
-            addView(headerButton("✕", "Close") { finish() })
+            addView(headerButton(R.drawable.ic_tab_close, "Close") { finish() })
             // Minimize: back to where you were, the page stays in recent apps.
-            addView(headerButton("⌄", "Minimize") { moveTaskToBack(true) })
-            addView(domain)
-            addView(headerButton("↗", "Share") {
+            addView(headerButton(R.drawable.ic_tab_minimize, "Minimize") { moveTaskToBack(true) })
+            addView(address)
+            addView(headerButton(R.drawable.ic_tab_share, "Share") {
                 ExternalApps.share(this@LinkTabActivity, pageTitle, null, currentUrl)
             })
-            addView(headerButton("⋮", "More") { showMenu(it) })
+            addView(headerButton(R.drawable.ic_tab_more, "More") { showMenu(it) })
         }
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
@@ -302,9 +348,8 @@ class LinkTabActivity : ComponentActivity() {
         }
         geckoView = GeckoView(this)
 
-        val root = LinearLayout(this).apply {
+        root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(background)
             addView(header, LinearLayout.LayoutParams(MATCH_PARENT, dp(56)))
             addView(
                 FrameLayout(this@LinkTabActivity).apply {
@@ -321,10 +366,12 @@ class LinkTabActivity : ComponentActivity() {
             insets
         }
         setContentView(root)
+        applyColors()
     }
 
     private companion object {
         const val KEY_URL = "url"
+        val DEFAULT_BAR = 0xFF1F1F23.toInt()
         const val MENU_OPEN = 1
         const val MENU_RELOAD = 2
         const val MENU_FORWARD = 3
