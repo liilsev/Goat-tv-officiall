@@ -82,6 +82,8 @@
     const panel = tinted(`rgba(${base},${fill})`);
     const bar = tinted(`rgba(${base},${Math.min(fill + 0.3, 0.86)})`);
     const edge = night ? 'rgba(255,255,255,.14)' : 'rgba(255,255,255,.85)';
+    const outline = night ? 'rgba(255,255,255,.08)' : 'rgba(90,80,140,.18)';
+    const shadow = night ? 'rgba(0,0,0,.5)' : 'rgba(40,30,90,.16)';
     const strong = config.white ? '33' : (night ? '66' : '55');
     const soft = config.white ? '1f' : '33';
     const backdrop = plainBackdrop ? `
@@ -95,11 +97,17 @@
       }` : '';
     return `${backdrop}
       [${MARK}="page"] { background-color: transparent !important; }
-      [${MARK}="card"], [${MARK}="article"] {
+      [${MARK}="card"], [${MARK}="article"], [${MARK}="feed"] {
         background-color: ${panel} !important;
-        box-shadow: inset 0 0 0 1px ${edge} !important;
+        border-radius: 18px !important;
+        box-shadow: inset 0 0 0 1px ${edge}, 0 0 0 1px ${outline}, 0 6px 18px ${shadow} !important;
       }
-      [${MARK}="article"] { border-radius: 16px !important; }
+      [data-goat-space] {
+        margin: 12px 8px !important;
+        width: auto !important;
+        max-width: calc(100% - 16px) !important;
+      }
+      [data-goat-pad] { padding: 10px !important; box-sizing: border-box !important; }
       [${MARK}="inner"] { background-color: rgba(${base},.22) !important; }
       [${MARK}="bar"], [${MARK}="blur"] { background-color: ${bar} !important; }
       [${MARK}="blur"] { backdrop-filter: blur(${style.blur}px) saturate(160%) !important; }
@@ -114,7 +122,7 @@
   }
 
   function classify(el) {
-    if (el.matches(SKIP) || el.closest('.html5-video-player')) return;
+    if (el.hasAttribute(MARK) || el.matches(SKIP) || el.closest('.html5-video-player')) return;
     const computed = getComputedStyle(el);
     const color = parse(computed.backgroundColor);
     const box = el.getBoundingClientRect();
@@ -138,10 +146,48 @@
     // Menus and sheets must stay readable over the page.
     if (popup) kind = 'popup';
     else if (floating) kind = box.height <= innerHeight * 0.3 && !holdsFixed(el) ? 'blur' : 'bar';
-    else if (el === document.body || (wide && box.height >= innerHeight * 0.9)) kind = 'page';
+    else if (el === document.body || (wide && box.height >= innerHeight * 0.9) ||
+      el.querySelector(`[${MARK}="feed"]`)) kind = 'page';
     // Surfaces inside a card stay faint, so layers do not pile up.
-    else if (el.parentElement?.closest(`[${MARK}="card"],[${MARK}="article"],[${MARK}="bar"],[${MARK}="blur"],[${MARK}="popup"]`)) kind = 'inner';
+    else if (el.parentElement?.closest(CARDS) || box.height < 48 || box.width < 100) kind = 'inner';
     el.setAttribute(MARK, kind);
+  }
+
+  const CARDS = `[${MARK}="feed"],[${MARK}="card"],[${MARK}="article"],[${MARK}="bar"],[${MARK}="blur"],[${MARK}="popup"]`;
+
+  // Repeated blocks (videos, posts, results) become cards even without a box of their own.
+  function markFeedItem(el) {
+    if (el.hasAttribute(MARK) || el.matches(SKIP) || el.closest('nav,header,footer,.html5-video-player')) return;
+    if (el.closest(CARDS)) return;
+    const box = el.getBoundingClientRect();
+    if (box.width < innerWidth * 0.4 || box.height < 90 || box.height > innerHeight * 1.2) return;
+    if (!el.textContent.trim() && !el.querySelector('img,video')) return;
+    const computed = getComputedStyle(el);
+    const color = parse(computed.backgroundColor);
+    if (color.a > 0.1 && surfaceTone(color) !== tone) return;
+    if (computed.position === 'fixed' || computed.position === 'sticky') return;
+    el.setAttribute(MARK, 'feed');
+    // Space the cards apart where that cannot upset a grid or a positioned list.
+    const parent = getComputedStyle(el.parentElement);
+    const stacked = parent.display === 'block' || parent.flexDirection === 'column';
+    if (stacked && computed.position !== 'absolute') el.setAttribute('data-goat-space', '');
+    if (parseFloat(computed.paddingLeft) < 6) el.setAttribute('data-goat-pad', '');
+  }
+
+  function markFeeds() {
+    for (const parent of [document.body, ...document.body.getElementsByTagName('*')].slice(0, 6000)) {
+      if (parent.children.length < 3) continue;
+      const groups = new Map();
+      for (const child of parent.children) {
+        const key = child.tagName + ' ' + (child.classList[0] || '');
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(child);
+      }
+      for (const items of groups.values()) {
+        // Plain paragraphs and headings of an article are text, not a feed.
+        if (items.length >= 3 && !/^(P|H[1-6]|BR|SPAN)$/.test(items[0].tagName)) items.forEach(markFeedItem);
+      }
+    }
   }
 
   function scan() {
@@ -150,10 +196,11 @@
     // Our own colours are switched off while the page's are measured.
     const sheet = document.getElementById(STYLE_ID)?.sheet;
     if (sheet) sheet.disabled = true;
+    markFeeds();
     classify(document.body);
     const all = document.body.getElementsByTagName('*');
     for (let i = 0; i < all.length && i < 8000; i++) {
-      if (!all[i].hasAttribute(MARK)) classify(all[i]);
+      classify(all[i]);
     }
     if (sheet) sheet.disabled = false;
   }
@@ -164,7 +211,9 @@
     clearTimeout(pending);
     pending = null;
     document.getElementById(STYLE_ID)?.remove();
-    document.querySelectorAll(`[${MARK}]`).forEach((el) => el.removeAttribute(MARK));
+    document.querySelectorAll(`[${MARK}]`).forEach((el) => {
+      [MARK, 'data-goat-space', 'data-goat-pad'].forEach((name) => el.removeAttribute(name));
+    });
   }
 
   function apply() {
