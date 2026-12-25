@@ -69,6 +69,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -707,7 +708,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel, isCustomTab: Boolean = false) {
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .androidx.compose.ui.Modifier.height(56.dp)
+                    .height(56.dp)
                     .background(palette.glassFillElevated)
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
