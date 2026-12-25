@@ -2,13 +2,26 @@ package com.example.ui.components
 
 import android.annotation.SuppressLint
 import android.net.Uri
+import android.graphics.Outline
+import android.view.View
+import android.view.ViewOutlineProvider
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.ui.Alignment
+import com.example.ui.designsystem.GlassShapes
+import com.example.ui.designsystem.LiquidGlassIconButton
+import com.example.ui.designsystem.LocalGlassPalette
 import android.view.ViewGroup
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.URLUtil
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,7 +30,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
@@ -37,6 +49,13 @@ fun GoatAddonStoreDialog(onDismiss: () -> Unit, onXpiDownload: (String) -> Unit)
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
+            val radius = 20 * resources.displayMetrics.density
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, radius)
+                }
+            }
+            clipToOutline = true
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.javaScriptCanOpenWindowsAutomatically = true
@@ -79,25 +98,32 @@ fun GoatAddonStoreDialog(onDismiss: () -> Unit, onXpiDownload: (String) -> Unit)
             usePlatformDefaultWidth = false
         )
     ) {
+        val palette = LocalGlassPalette.current
+        val shape = RoundedCornerShape(GlassShapes.SheetTop)
         Surface(
             modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 28.dp),
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surface
+            shape = shape,
+            color = palette.backgroundBase,
+            border = BorderStroke(0.8.dp, palette.hairlineBorder)
         ) {
             Column(Modifier.fillMaxSize()) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Goat Add-ons", style = MaterialTheme.typography.titleLarge)
-                    Row {
-                        TextButton(onClick = { webView.reload() }) { Text("Reload") }
-                        TextButton(onClick = onDismiss) { Text("Close") }
-                    }
+                    Text(
+                        "Goat Add-ons",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = palette.textPrimary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    LiquidGlassIconButton(Icons.Rounded.Refresh, "Reload", { webView.reload() }, showSurface = true, iconSize = 18.dp)
+                    Spacer(Modifier.width(8.dp))
+                    LiquidGlassIconButton(Icons.Rounded.Close, "Close", onDismiss, showSurface = true, iconSize = 18.dp)
                 }
                 AndroidView(
                     factory = { webView },
-                    modifier = Modifier.weight(1f).fillMaxWidth()
+                    modifier = Modifier.weight(1f).fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp)
                 )
             }
         }
