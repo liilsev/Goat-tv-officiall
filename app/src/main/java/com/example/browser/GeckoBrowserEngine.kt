@@ -555,7 +555,7 @@ class GeckoBrowserEngine(
     }
 
     private fun postExtensionsList() {
-        val entries = installedExtensions.values.map { ext ->
+        val entries = installedExtensions.values.filter { it.id != GoatRuntime.SITE_GLASS_ID }.map { ext ->
             ExtensionEntry(
                 id = ext.id,
                 name = ext.metaData.name ?: ext.id,
@@ -623,99 +623,6 @@ class GeckoBrowserEngine(
         }
     }
 
-    /**
-     * Adds Goat's Clear Glass treatment to YouTube's own panels and controls.
-     * The video surface and page content are intentionally left untouched.
-     */
-    private fun applyWebsiteGlassTheme(session: GeckoSession, pageUrl: String) {
-        val scheme = runCatching { android.net.Uri.parse(pageUrl).scheme.orEmpty().lowercase() }.getOrDefault("")
-        if (scheme != "http" && scheme != "https") return
-
-        if (!GoatRuntime.glassOnWebsites) return
-        // The media query follows the browser theme, so the panels turn light or dark with it.
-        val script = """
-            (() => {
-              const styleId = 'goat-website-glass';
-              const css = `
-                :root { --goat-panel: rgba(255, 255, 255, .45); --goat-edge: rgba(0, 0, 0, .10); }
-                @media (prefers-color-scheme: dark) {
-                  :root { --goat-panel: rgba(38, 38, 46, .45); --goat-edge: rgba(255, 255, 255, .14); }
-                }
-                /* Shared glass surfaces for regular websites */
-                html[data-goat-glass="on"] header,
-                html[data-goat-glass="on"] nav,
-                html[data-goat-glass="on"] aside,
-                html[data-goat-glass="on"] [role="dialog"],
-                html[data-goat-glass="on"] [role="menu"],
-                html[data-goat-glass="on"] [role="listbox"],
-                html[data-goat-glass="on"] [class*="modal"],
-                html[data-goat-glass="on"] [class*="popover"],
-                html[data-goat-glass="on"] [class*="dropdown"],
-                html[data-goat-glass="on"] [class*="panel"],
-                html[data-goat-glass="on"] [class*="card"],
-                html[data-goat-glass="on"] [class*="toolbar"],
-                html[data-goat-glass="on"] [class*="sidebar"] {
-                  background-color: var(--goat-panel) !important;
-                  -webkit-backdrop-filter: blur(20px) saturate(145%) !important;
-                  backdrop-filter: blur(20px) saturate(145%) !important;
-                  border-color: var(--goat-edge) !important;
-                  border-radius: 16px !important;
-                }
-                html[data-goat-glass="on"] button,
-                html[data-goat-glass="on"] [role="button"],
-                html[data-goat-glass="on"] input,
-                html[data-goat-glass="on"] select,
-                html[data-goat-glass="on"] textarea {
-                  border-radius: 12px !important;
-                }
-                /* YouTube-specific surfaces */
-                html[data-goat-glass="on"] ytd-masthead,
-                html[data-goat-glass="on"] #guide-content,
-                html[data-goat-glass="on"] ytd-mini-guide-renderer,
-                html[data-goat-glass="on"] ytd-popup-container,
-                html[data-goat-glass="on"] tp-yt-paper-dialog,
-                html[data-goat-glass="on"] ytd-watch-flexy #secondary,
-                html[data-goat-glass="on"] ytd-watch-flexy #chat-container,
-                html[data-goat-glass="on"] ytd-rich-item-renderer,
-                html[data-goat-glass="on"] ytd-video-renderer,
-                html[data-goat-glass="on"] ytd-compact-video-renderer {
-                  background: var(--goat-panel) !important;
-                  -webkit-backdrop-filter: blur(22px) saturate(145%) !important;
-                  backdrop-filter: blur(22px) saturate(145%) !important;
-                  border: 1px solid var(--goat-edge) !important;
-                  border-radius: 16px !important;
-                }
-                html[data-goat-glass="on"] img,
-                html[data-goat-glass="on"] video,
-                html[data-goat-glass="on"] canvas,
-                html[data-goat-glass="on"] iframe {
-                  filter: none !important;
-                }
-              `;
-              const install = () => {
-                if (!document.documentElement) return;
-                let style = document.getElementById(styleId);
-                if (!style) {
-                  style = document.createElement('style');
-                  style.id = styleId;
-                  (document.head || document.documentElement).appendChild(style);
-                }
-                style.textContent = css;
-                document.documentElement.setAttribute('data-goat-glass', 'on');
-              };
-              install();
-              if (!window.__goatGlassObserver) {
-                window.__goatGlassObserver = new MutationObserver(() => {
-                  if (!document.getElementById(styleId)) install();
-                });
-                window.__goatGlassObserver.observe(document.documentElement, {childList: true, subtree: true});
-              }
-            })();
-        """.trimIndent()
-        runCatching { session.loadUri("javascript:" + script) }
-            .onFailure { Log.w(TAG, "Website glass styling could not be applied", it) }
-    }
-
     private fun attachDelegates(tabId: String, isPrivate: Boolean, session: GeckoSession) {
         lastScrollY[tabId] = 0
         session.setScrollDelegate(object : GeckoSession.ScrollDelegate {
@@ -752,9 +659,6 @@ class GeckoBrowserEngine(
                 postMain {
                     listener.onLoadingStateChange(tabId, false)
                     listener.onProgressChange(tabId, 100)
-                }
-                if (success) {
-                    applyWebsiteGlassTheme(session, tabUrls[tabId].orEmpty())
                 }
                 if (success && mediaRadarEnabled) {
                     rescanMedia()

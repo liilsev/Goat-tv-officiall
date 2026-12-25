@@ -1,5 +1,9 @@
 package com.example.browser
 
+import org.mozilla.geckoview.WebExtension
+import org.json.JSONObject
+import androidx.compose.ui.graphics.toArgb
+import android.util.Log
 import com.example.ui.designsystem.ColorTheme
 import com.example.ui.designsystem.ThemeMode
 import com.example.ui.designsystem.GlassStyle
@@ -16,9 +20,38 @@ object GoatRuntime {
     private var runtime: GeckoRuntime? = null
     private var colorScheme = GeckoRuntimeSettings.COLOR_SCHEME_SYSTEM
 
-    /** Glass panels on websites; off when the browser uses the solid style. */
-    var glassOnWebsites = true
-        private set
+    /** Hidden built-in extension that gives websites the browser's glass style. */
+    const val SITE_GLASS_ID = "site-glass@goatbrowser.app"
+    private const val SITE_GLASS_APP = "goat_glass"
+
+    private var glass = JSONObject().put("enabled", false)
+    private var glassPort: WebExtension.Port? = null
+
+    private val glassDelegate = object : WebExtension.MessageDelegate {
+        override fun onConnect(port: WebExtension.Port) {
+            glassPort = port
+            port.setDelegate(object : WebExtension.PortDelegate {
+                override fun onDisconnect(port: WebExtension.Port) {
+                    if (glassPort === port) glassPort = null
+                }
+            })
+            port.postMessage(glass)
+        }
+    }
+
+    private fun installSiteGlass(runtime: GeckoRuntime) {
+        runtime.webExtensionController
+            .ensureBuiltIn("resource://android/assets/site_glass/", SITE_GLASS_ID)
+            .accept(
+                { extension ->
+                    if (extension != null) {
+                        extension.setMessageDelegate(glassDelegate, SITE_GLASS_APP)
+                        runtime.webExtensionController.setAllowedInPrivateBrowsing(extension, true)
+                    }
+                },
+                { error -> Log.w("GoatRuntime", "Website glass could not be installed", error) }
+            )
+    }
 
     /** Websites see the browser's light or dark choice as their preferred color scheme. */
     fun setTheme(themeMode: ThemeMode, glassStyle: GlassStyle, colorTheme: ColorTheme) {
@@ -27,7 +60,12 @@ object GoatRuntime {
             ThemeMode.LIGHT -> GeckoRuntimeSettings.COLOR_SCHEME_LIGHT
             ThemeMode.SYSTEM -> GeckoRuntimeSettings.COLOR_SCHEME_SYSTEM
         }
-        glassOnWebsites = glassStyle != GlassStyle.SOLID
+        glass = JSONObject()
+            .put("enabled", glassStyle != GlassStyle.SOLID)
+            .put("style", glassStyle.name)
+            .put("accent", String.format("#%06x", colorTheme.accent.toArgb() and 0xFFFFFF))
+            .put("white", colorTheme.whiteGlass)
+        runCatching { glassPort?.postMessage(glass) }
         runtime?.settings?.preferredColorScheme = colorScheme
     }
 
@@ -57,6 +95,9 @@ object GoatRuntime {
             .contentBlocking(contentBlocking)
             .preferredColorScheme(colorScheme)
             .build()
-        return GeckoRuntime.create(context.applicationContext, settings).also { runtime = it }
+        return GeckoRuntime.create(context.applicationContext, settings).also {
+            runtime = it
+            installSiteGlass(it)
+        }
     }
 }
