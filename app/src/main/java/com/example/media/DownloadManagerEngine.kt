@@ -346,19 +346,30 @@ class DownloadManagerEngine(
                 if (!item.url.startsWith("http://", ignoreCase = true) && !item.url.startsWith("https://", ignoreCase = true)) {
                     throw IllegalStateException("Unsupported link format. Only http/https downloads are supported.")
                 }
-                repository.updateDownload(item.copy(status = DownloadStatus.ACTIVE.name, errorMessage = ""))
+                // YouTube CDN URLs are signed and expire. Refresh from the original watch
+                // page at download/retry time instead of reusing a stale Media Radar URL.
+                val freshUrl = if (YouTubeMediaParser.isYouTubeUrl(item.pageUrl)) {
+                    PageMediaScanner.refreshYouTubeStreamUrl(
+                        item.pageUrl,
+                        runCatching { MediaCategory.valueOf(item.category) }.getOrDefault(MediaCategory.OTHER),
+                        item.format
+                    )
+                } else null
+                val downloadItem = if (!freshUrl.isNullOrBlank()) item.copy(url = freshUrl) else item
+
+                repository.updateDownload(downloadItem.copy(status = DownloadStatus.ACTIVE.name, errorMessage = ""))
                 BrowserNotifications.notifyDownloadStarted(context, item.id, item.fileName, item.format)
 
-                val lowerUrl = item.url.lowercase()
+                val lowerUrl = downloadItem.url.lowercase()
                 val looksLikeHls = lowerUrl.substringBefore("?").endsWith(".m3u8") ||
                     lowerUrl.contains(".m3u8?") ||
                     lowerUrl.contains("format=m3u8") ||
-                    item.format.equals("M3U8", true)
+                    downloadItem.format.equals("M3U8", true)
 
                 if (looksLikeHls) {
-                    downloadHlsStream(item)
+                    downloadHlsStream(downloadItem)
                 } else {
-                    downloadDirectFile(item, convertSubtitleTo)
+                    downloadDirectFile(downloadItem, convertSubtitleTo)
                 }
             } catch (_: CancellationException) {
                 // Status already updated to PAUSED or CANCELLED
