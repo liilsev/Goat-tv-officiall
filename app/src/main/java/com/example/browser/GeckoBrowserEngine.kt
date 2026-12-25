@@ -631,10 +631,16 @@ class GeckoBrowserEngine(
         val scheme = runCatching { android.net.Uri.parse(pageUrl).scheme.orEmpty().lowercase() }.getOrDefault("")
         if (scheme != "http" && scheme != "https") return
 
+        if (!GoatRuntime.glassOnWebsites) return
+        // The media query follows the browser theme, so the panels turn light or dark with it.
         val script = """
             (() => {
               const styleId = 'goat-website-glass';
               const css = `
+                :root { --goat-panel: rgba(255, 255, 255, .45); --goat-edge: rgba(0, 0, 0, .10); }
+                @media (prefers-color-scheme: dark) {
+                  :root { --goat-panel: rgba(38, 38, 46, .45); --goat-edge: rgba(255, 255, 255, .14); }
+                }
                 /* Shared glass surfaces for regular websites */
                 html[data-goat-glass="on"] header,
                 html[data-goat-glass="on"] nav,
@@ -649,10 +655,10 @@ class GeckoBrowserEngine(
                 html[data-goat-glass="on"] [class*="card"],
                 html[data-goat-glass="on"] [class*="toolbar"],
                 html[data-goat-glass="on"] [class*="sidebar"] {
-                  background-color: rgba(38, 38, 46, .58) !important;
+                  background-color: var(--goat-panel) !important;
                   -webkit-backdrop-filter: blur(20px) saturate(145%) !important;
                   backdrop-filter: blur(20px) saturate(145%) !important;
-                  border-color: rgba(255, 255, 255, .14) !important;
+                  border-color: var(--goat-edge) !important;
                   border-radius: 16px !important;
                 }
                 html[data-goat-glass="on"] button,
@@ -673,10 +679,10 @@ class GeckoBrowserEngine(
                 html[data-goat-glass="on"] ytd-rich-item-renderer,
                 html[data-goat-glass="on"] ytd-video-renderer,
                 html[data-goat-glass="on"] ytd-compact-video-renderer {
-                  background: rgba(30, 30, 36, .62) !important;
+                  background: var(--goat-panel) !important;
                   -webkit-backdrop-filter: blur(22px) saturate(145%) !important;
                   backdrop-filter: blur(22px) saturate(145%) !important;
-                  border: 1px solid rgba(255, 255, 255, .12) !important;
+                  border: 1px solid var(--goat-edge) !important;
                   border-radius: 16px !important;
                 }
                 html[data-goat-glass="on"] img,

@@ -173,6 +173,7 @@ class BrowserViewModel(
         viewModelScope.launch {
             preferences.stateFlow.collect { prefs ->
                 out.value = prefs.themeMode
+                GoatRuntime.setTheme(prefs.themeMode, prefs.glassStyle)
                 _uiState.update { state ->
                     state.copy(
                         searchEngine = SearchEngine.GOAT_SEARCH,
@@ -538,6 +539,25 @@ class BrowserViewModel(
 
     // ---- Media Radar & Download Manager ----
 
+    fun clearDetectedMedia() {
+        probedVideoUrls.clear()
+        _uiState.update { it.copy(detectedMedia = emptyList()) }
+    }
+
+    /** Removes finished and failed entries from the list. Downloaded files stay on the phone. */
+    fun clearDownloadHistory() {
+        val running = setOf("ACTIVE", "QUEUED", "PAUSED")
+        val old = downloads.value.filterNot { it.status in running }
+        viewModelScope.launch {
+            old.forEach { repository.deleteDownload(it.id) }
+            showToast("Download history cleared")
+        }
+    }
+
+    fun closeAllNormalTabs() {
+        _uiState.value.normalTabs.map { it.id }.forEach(::closeTab)
+    }
+
     fun rescanMedia() {
         engine.rescanMedia()
         val currentUrl = _uiState.value.activeTab?.url.orEmpty()
@@ -561,6 +581,8 @@ class BrowserViewModel(
                 _uiState.update { it.copy(radarDiagnostic = "Deep-scanning ${UrlNormalizer.extractHost(pageUrl)}…") }
             }
             val found = PageMediaScanner.scanUrl(pageUrl)
+            // The scan can finish after the user moved to another video.
+            if (!manual && _uiState.value.activeTab?.url != pageUrl) return@launch
             if (found.isNotEmpty()) {
                 onMediaDetected(found)
                 _uiState.update {
@@ -1218,6 +1240,9 @@ class BrowserViewModel(
                 lastAccessedAt = System.currentTimeMillis()
             )
         }
+        if (_uiState.value.activeTabId == tabId && url.substringBefore('#') != previousUrl.substringBefore('#')) {
+            clearDetectedMedia()
+        }
         if (tab != null && !tab.isPrivate && url.startsWith("http")) {
             viewModelScope.launch { repository.recordHistory(tab.title.ifBlank { UrlNormalizer.extractHost(url) }, url) }
         }
@@ -1240,6 +1265,8 @@ class BrowserViewModel(
     }
 
     override fun onLoadingStateChange(tabId: String, isLoading: Boolean) {
+        // A new load or a refresh starts Media Radar from an empty list.
+        if (isLoading && _uiState.value.activeTabId == tabId) clearDetectedMedia()
         updateTab(tabId) { it.copy(isLoading = isLoading, progress = if (isLoading) it.progress.coerceAtLeast(0.1f) else 0f) }
         if (!isLoading) {
             val loadedUrl = _uiState.value.tabs.firstOrNull { it.id == tabId }?.url.orEmpty()

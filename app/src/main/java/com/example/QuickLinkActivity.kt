@@ -1,5 +1,8 @@
 package com.example
 
+import com.example.ui.components.blurBehind
+import com.example.data.BrowserPreferencesState
+import androidx.compose.runtime.collectAsState
 import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Bundle
@@ -29,8 +32,16 @@ class QuickLinkActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        blurBehind(window)
+        val preferences = (application as GoatBrowserApp).preferences
         setContent {
-            GoatBrowserTheme {
+            val prefs by preferences.stateFlow.collectAsState(initial = BrowserPreferencesState())
+            GoatBrowserTheme(
+                themeMode = prefs.themeMode,
+                colorTheme = prefs.colorTheme,
+                glassStyle = prefs.glassStyle,
+                cornerStyle = prefs.cornerStyle
+            ) {
                 link?.let { url ->
                     LinkActionsSheet(
                         url = url,

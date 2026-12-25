@@ -71,6 +71,7 @@ fun TabSwitcherOverlay(
     onNewTab: (isPrivate: Boolean) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    onCloseAllTabs: () -> Unit = {},
 ) {
     val palette = LocalGlassPalette.current
     val visibleTabs = if (showingPrivate) privateTabs else normalTabs
@@ -155,6 +156,25 @@ fun TabSwitcherOverlay(
                             style = MaterialTheme.typography.labelLarge,
                             color = palette.error
                         )
+                    }
+                }
+            }
+
+            if (!showingPrivate && normalTabs.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(GlassShapes.Pill))
+                            .clickable { onCloseAllTabs() }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(Icons.Rounded.DeleteSweep, contentDescription = null, tint = palette.error, modifier = Modifier.size(16.dp))
+                        Text("Close all tabs", style = MaterialTheme.typography.labelLarge, color = palette.error)
                     }
                 }
             }

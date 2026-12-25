@@ -859,6 +859,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         defaultSubtitleFormat = state.defaultSubtitleFormat,
                         isPrivate = activeTab.isPrivate,
                         onRescan = viewModel::rescanMedia,
+                        onClearAll = viewModel::clearDetectedMedia,
                         onDownload = { url, title, cat, fmt, pageUrl, conv ->
                             viewModel.downloadMedia(url, title, cat, fmt, pageUrl, conv)
                         },
@@ -906,6 +907,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         onResumeOrRetry = viewModel::resumeOrRetryDownload,
                         onCancel = viewModel::cancelDownload,
                         onDelete = viewModel::deleteDownload,
+                        onClearHistory = viewModel::clearDownloadHistory,
                         onRename = viewModel::renameDownload,
                         onOpen = viewModel::openDownload,
                         onShare = viewModel::shareDownload,
@@ -1069,6 +1071,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                 onSelectTab = viewModel::selectTab,
                 onCloseTab = viewModel::closeTab,
                 onCloseAllPrivate = viewModel::closeAllPrivateTabs,
+                onCloseAllTabs = viewModel::closeAllNormalTabs,
                 onNewTab = { isPrivate -> viewModel.openNewTab(isPrivate = isPrivate) },
                 onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) }
             )

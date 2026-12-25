@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -96,6 +97,7 @@ fun MediaRadarSheet(
     onShareUrl: (String, String) -> Unit,
     onOpenDownloads: () -> Unit,
     onDismiss: () -> Unit,
+    onClearAll: () -> Unit = {},
 ) {
     val palette = LocalGlassPalette.current
     var showAll by remember { mutableStateOf(pageItems.isEmpty() && allItems.isNotEmpty()) }
@@ -177,6 +179,15 @@ fun MediaRadarSheet(
                         showSurface = true,
                         iconSize = 18.dp
                     )
+                    if (allItems.isNotEmpty()) {
+                        LiquidGlassIconButton(
+                            icon = Icons.Rounded.DeleteSweep,
+                            contentDescription = "Clear detected links",
+                            onClick = onClearAll,
+                            showSurface = true,
+                            iconSize = 18.dp
+                        )
+                    }
                     LiquidGlassIconButton(
                         icon = Icons.Rounded.Close,
                         contentDescription = stringResource(R.string.action_close),

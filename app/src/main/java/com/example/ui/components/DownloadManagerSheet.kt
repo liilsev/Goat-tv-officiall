@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -111,7 +112,9 @@ fun DownloadManagerSheet(
     onExtractAudio: (DownloadEntity) -> Unit,
     onConvertSubtitle: (DownloadEntity, String) -> Unit,
     onDismiss: () -> Unit,
+    onClearHistory: () -> Unit = {},
 ) {
+    var confirmClear by remember { mutableStateOf(false) }
     val palette = LocalGlassPalette.current
     var filter by remember { mutableStateOf(DownloadFilter.ALL) }
     var showAddUrl by remember { mutableStateOf(false) }
@@ -158,6 +161,15 @@ fun DownloadManagerSheet(
                         iconSize = 19.dp,
                         modifier = Modifier.testTag("download_add_url_button")
                     )
+                    if (downloads.isNotEmpty()) {
+                        LiquidGlassIconButton(
+                            icon = Icons.Rounded.DeleteSweep,
+                            contentDescription = "Clear download history",
+                            onClick = { confirmClear = true },
+                            showSurface = true,
+                            iconSize = 19.dp
+                        )
+                    }
                     LiquidGlassIconButton(
                         icon = Icons.Rounded.Close,
                         contentDescription = stringResource(R.string.action_close),
@@ -283,6 +295,16 @@ fun DownloadManagerSheet(
                 }
             }
         }
+    }
+
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text("Clear download history?") },
+            text = { Text("Finished and failed entries are removed from this list. Your files stay on the phone.") },
+            confirmButton = { TextButton(onClick = { confirmClear = false; onClearHistory() }) { Text("Clear") } },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } }
+        )
     }
 
     renamingItem?.let { target ->

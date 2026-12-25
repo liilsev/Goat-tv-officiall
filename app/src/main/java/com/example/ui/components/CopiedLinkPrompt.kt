@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.runtime.SideEffect
 import android.content.ClipboardManager
 import android.content.Context
 import android.view.ViewTreeObserver
@@ -55,6 +57,8 @@ fun CopiedLinkPrompt(
         action(current)
     }
     Dialog(onDismissRequest = { link = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect { dialogWindow?.let { blurBehind(it) } }
         LinkActionsSheet(
             url = current,
             onDownload = { choose(onDownload) },

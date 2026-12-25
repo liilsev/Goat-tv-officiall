@@ -12,7 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -55,9 +56,8 @@ fun LinkActionsSheet(
                 // Taps inside the card must not close it.
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
             shape = RoundedCornerShape(GlassShapes.SheetTop),
-            color = palette.backgroundBase,
-            border = BorderStroke(0.8.dp, palette.hairlineBorder),
-            shadowElevation = 16.dp
+            color = palette.backgroundBase.copy(alpha = 0.62f),
+            border = BorderStroke(1.dp, palette.textPrimary.copy(alpha = 0.18f))
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -74,16 +74,14 @@ fun LinkActionsSheet(
                         "Short drama" to "#shortdrama",
                         "Series short drama" to "#seriesshortdrama"
                     ).forEach { (label, hashtag) ->
-                        Button(onClick = { onSendToBot(hashtag) }, modifier = Modifier.fillMaxWidth()) { Text(label) }
+                        GlassAction(label, Modifier.fillMaxWidth()) { onSendToBot(hashtag) }
                     }
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = onDownload, modifier = Modifier.weight(1f)) { Text("Download") }
-                        Button(onClick = onStream, modifier = Modifier.weight(1f)) { Text("Stream") }
+                        GlassAction("Download", Modifier.weight(1f), onDownload)
+                        GlassAction("Stream", Modifier.weight(1f), onStream)
                     }
-                    Button(onClick = { pickingCategory = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Send to ReelRelay bot")
-                    }
+                    GlassAction("Send to ReelRelay bot", Modifier.fillMaxWidth()) { pickingCategory = true }
                 }
                 TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
                     Text("Not now", color = palette.textPrimary)
@@ -91,4 +89,18 @@ fun LinkActionsSheet(
             }
         }
     }
+}
+
+@Composable
+private fun GlassAction(label: String, modifier: Modifier, onClick: () -> Unit) {
+    val palette = LocalGlassPalette.current
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier,
+        border = BorderStroke(1.dp, palette.accentBright.copy(alpha = 0.55f)),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = palette.accent.copy(alpha = 0.22f),
+            contentColor = palette.textPrimary
+        )
+    ) { Text(label) }
 }
