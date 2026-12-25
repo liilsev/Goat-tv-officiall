@@ -348,13 +348,18 @@ class DownloadManagerEngine(
                 }
                 // YouTube CDN URLs are signed and expire. Refresh from the original watch
                 // page at download/retry time instead of reusing a stale Media Radar URL.
-                val freshUrl = if (YouTubeMediaParser.isYouTubeUrl(item.pageUrl)) {
-                    PageMediaScanner.refreshYouTubeStreamUrl(
-                        item.pageUrl,
-                        runCatching { MediaCategory.valueOf(item.category) }.getOrDefault(MediaCategory.OTHER),
-                        item.format
-                    )
+                val itemCategory = runCatching { MediaCategory.valueOf(item.category) }
+                    .getOrDefault(MediaCategory.OTHER)
+                val isYouTubeMedia = YouTubeMediaParser.isYouTubeUrl(item.pageUrl) &&
+                    itemCategory in setOf(MediaCategory.AUDIO, MediaCategory.VIDEO, MediaCategory.STREAM)
+                val freshUrl = if (isYouTubeMedia) {
+                    PageMediaScanner.refreshYouTubeStreamUrl(item.pageUrl, itemCategory, item.format)
+                        ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+                        ?: throw IllegalStateException(
+                            "Could not refresh this YouTube stream. Open the video, wait for playback, then rescan Media Radar and retry."
+                        )
                 } else null
+                // Never fall back to an expired googlevideo URL for a YouTube download.
                 val downloadItem = if (!freshUrl.isNullOrBlank()) item.copy(url = freshUrl) else item
 
                 repository.updateDownload(downloadItem.copy(status = DownloadStatus.ACTIVE.name, errorMessage = ""))
