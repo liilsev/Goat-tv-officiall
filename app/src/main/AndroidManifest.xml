@@ -86,6 +86,7 @@
         <!-- Links from other apps open here, on top of them, instead of in the full browser. -->
         <activity
             android:name=".LinkTabActivity"
+            android:supportsPictureInPicture="true"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density"
             android:exported="true"
             android:taskAffinity=""

@@ -2,7 +2,9 @@ package com.example
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.app.PictureInPictureParams
 import android.content.Intent
+import android.content.res.Configuration
 import androidx.core.graphics.ColorUtils
 import android.widget.ImageView
 import android.widget.ImageButton
@@ -13,6 +15,7 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.text.TextUtils
+import android.util.Rational
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -29,6 +32,7 @@ import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.example.browser.ExternalApps
 import com.example.browser.GoatRuntime
@@ -299,7 +303,25 @@ open class LinkTabActivity : ComponentActivity() {
 
     private fun updateHeader() {
         val inApp = standalone && hostOf(currentUrl) == hostOf(startUrl)
-        header.visibility = if (fullScreen || inApp) View.GONE else View.VISIBLE
+        header.visibility = if (fullScreen || inApp || isInPictureInPictureMode) View.GONE else View.VISIBLE
+    }
+
+    /** Shrinks the tab to a small floating window over the other app; tapping it brings it back. */
+    private fun minimize() {
+        val params = PictureInPictureParams.Builder().setAspectRatio(Rational(3, 4)).build()
+        val minimized = runCatching { enterPictureInPictureMode(params) }.getOrDefault(false)
+        if (!minimized) {
+            Toast.makeText(this, "Allow picture-in-picture for Goat Browser to minimize", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        updateHeader()
+        // Leaving the floating window while stopped means it was swiped away or closed.
+        if (!isInPictureInPictureMode && !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            finishAndRemoveTask()
+        }
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
@@ -370,8 +392,7 @@ open class LinkTabActivity : ComponentActivity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(4), 0, dp(4), 0)
             addView(headerButton(R.drawable.ic_tab_close, "Close") { finish() })
-            // Minimize: back to where you were, the page stays in recent apps.
-            addView(headerButton(R.drawable.ic_tab_minimize, "Minimize") { moveTaskToBack(true) })
+            addView(headerButton(R.drawable.ic_tab_minimize, "Minimize") { minimize() })
             addView(address)
             addView(headerButton(R.drawable.ic_tab_share, "Share") {
                 ExternalApps.share(this@LinkTabActivity, pageTitle, null, currentUrl)
