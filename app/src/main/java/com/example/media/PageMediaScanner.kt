@@ -192,6 +192,15 @@ object PageMediaScanner {
         }.getOrElse { emptyList() }
     }
 
+    private fun ensureNewPipeInitialized() {
+        synchronized(newPipeInitialized) {
+            if (!newPipeInitialized.get()) {
+                initNewPipe()
+                newPipeInitialized.set(true)
+            }
+        }
+    }
+
     /**
      * Re-extract a YouTube stream immediately before downloading. Media Radar entries can
      * outlive YouTube's signed CDN URLs, which then fail with HTTP 403.
@@ -199,7 +208,7 @@ object PageMediaScanner {
     fun refreshYouTubeStreamUrl(pageUrl: String, category: MediaCategory, preferredFormat: String): String? {
         if (!YouTubeMediaParser.isYouTubeUrl(pageUrl)) return null
         return runCatching {
-            if (newPipeInitialized.compareAndSet(false, true)) initNewPipe()
+            ensureNewPipeInitialized()
             val extractor = ServiceList.YouTube.getStreamExtractor(pageUrl)
             extractor.fetchPage()
             when (category) {
@@ -228,7 +237,7 @@ object PageMediaScanner {
      */
     private fun extractWithYouTubeExtractor(pageUrl: String, fallback: List<DetectedMediaItem>): List<DetectedMediaItem> {
         return runCatching {
-            if (newPipeInitialized.compareAndSet(false, true)) initNewPipe()
+            ensureNewPipeInitialized()
             val extractor = ServiceList.YouTube.getStreamExtractor(pageUrl)
             extractor.fetchPage()
             val title = extractor.name.ifBlank { "YouTube Video" }
