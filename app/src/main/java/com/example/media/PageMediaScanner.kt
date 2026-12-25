@@ -193,6 +193,36 @@ object PageMediaScanner {
     }
 
     /**
+     * Re-extract a YouTube stream immediately before downloading. Media Radar entries can
+     * outlive YouTube's signed CDN URLs, which then fail with HTTP 403.
+     */
+    fun refreshYouTubeStreamUrl(pageUrl: String, category: MediaCategory, preferredFormat: String): String? {
+        if (!YouTubeMediaParser.isYouTubeUrl(pageUrl)) return null
+        return runCatching {
+            if (newPipeInitialized.compareAndSet(false, true)) initNewPipe()
+            val extractor = ServiceList.YouTube.getStreamExtractor(pageUrl)
+            extractor.fetchPage()
+            when (category) {
+                MediaCategory.AUDIO -> {
+                    val streams = extractor.audioStreams
+                    val preferred = streams.firstOrNull {
+                        it.codec.equals(preferredFormat, ignoreCase = true) ||
+                            it.codec.contains(preferredFormat, ignoreCase = true)
+                    }
+                    (preferred ?: streams.maxByOrNull { it.averageBitrate })?.content
+                }
+                MediaCategory.VIDEO, MediaCategory.STREAM -> {
+                    val streams = extractor.videoStreams
+                    streams.maxByOrNull { stream ->
+                        stream.resolution.filter(Char::isDigit).toIntOrNull() ?: 0
+                    }?.content
+                }
+                else -> null
+            }?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+        }.getOrNull()
+    }
+
+    /**
      * Uses NewPipe's maintained player parser to resolve YouTube signatureCipher URLs.
      * This runs on scanUrl's IO dispatcher; the existing HTML parser remains the fallback.
      */
