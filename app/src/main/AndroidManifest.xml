@@ -100,6 +100,16 @@
             </intent-filter>
         </activity>
 
+        <!-- Websites installed to the home screen; only our own shortcuts open this. -->
+        <activity
+            android:name=".WebAppActivity"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density"
+            android:documentLaunchMode="intoExisting"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.GoatBrowser"
+            android:windowSoftInputMode="adjustResize" />
+
         <service
             android:name=".GoatCustomTabsService"
             android:exported="true">

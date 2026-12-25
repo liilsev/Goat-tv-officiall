@@ -40,6 +40,7 @@ class GeckoBrowserEngine(
     private var appContext: Context? = null
     private val sessions = ConcurrentHashMap<String, GeckoSession>()
     private val tabUrls = ConcurrentHashMap<String, String>()
+    private val webManifests = ConcurrentHashMap<String, JSONObject>()
     private val lastBackState = ConcurrentHashMap<String, Boolean>()
     private val lastForwardState = ConcurrentHashMap<String, Boolean>()
     private val installedExtensions = ConcurrentHashMap<String, WebExtension>()
@@ -723,6 +724,7 @@ class GeckoBrowserEngine(
         })
         session.progressDelegate = object : GeckoSession.ProgressDelegate {
             override fun onPageStart(session: GeckoSession, url: String) {
+                webManifests.remove(tabId)
                 val redirected = SearchEngineBlocker.redirectIfBlocked(url)
                 if (redirected != null) {
                     tabUrls[tabId] = redirected
@@ -889,6 +891,10 @@ class GeckoBrowserEngine(
         }
 
         session.contentDelegate = object : GeckoSession.ContentDelegate {
+            override fun onWebAppManifest(session: GeckoSession, manifest: JSONObject) {
+                webManifests[tabId] = manifest
+            }
+
             override fun onTitleChange(session: GeckoSession, title: String?) {
                 if (!title.isNullOrBlank()) {
                     postMain { listener.onTitleChange(tabId, title) }
@@ -1405,6 +1411,8 @@ class GeckoBrowserEngine(
         }
         return null
     }
+
+    override fun webAppManifest(tabId: String): JSONObject? = webManifests[tabId]
 
     override fun clearBrowsingData() {
         runtime?.storageController?.clearData(StorageController.ClearFlags.ALL)

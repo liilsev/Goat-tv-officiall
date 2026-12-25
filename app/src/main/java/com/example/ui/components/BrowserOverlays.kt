@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.verticalScroll
 import com.example.ui.designsystem.CornerStyle
 import com.example.ui.designsystem.GlassStyle
 import androidx.compose.ui.graphics.Color
@@ -34,6 +35,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AddToHomeScreen
+import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.BookmarkAdded
 import androidx.compose.material.icons.rounded.Bookmarks
@@ -125,11 +128,15 @@ fun BrowserMenuSheet(
     onOpenExtensions: () -> Unit,
     onOpenSettings: () -> Unit,
     onDismiss: () -> Unit,
+    onAddShortcut: () -> Unit = {},
+    onInstallApp: () -> Unit = {},
 ) {
     LiquidGlassSheetContainer(isPrivate = activeTab.isPrivate) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(max = 620.dp)
+                .verticalScroll(rememberScrollState())
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -186,6 +193,8 @@ fun BrowserMenuSheet(
                         )
                         MenuRowItem(Icons.Rounded.FindInPage, stringResource(R.string.action_find_in_page), onFindInPage, activeTab.isPrivate)
                         MenuRowItem(Icons.Rounded.ContentCopy, stringResource(R.string.action_copy_url), onCopyUrl, activeTab.isPrivate)
+                        MenuRowItem(Icons.Rounded.AddToHomeScreen, "Add shortcut to home screen", onAddShortcut, activeTab.isPrivate)
+                        MenuRowItem(Icons.Rounded.InstallMobile, "Install app", onInstallApp, activeTab.isPrivate)
                     }
                     MenuRowItem(Icons.Rounded.Settings, stringResource(R.string.action_settings), onOpenSettings, activeTab.isPrivate, modifier = Modifier.testTag("menu_settings_item"))
                 }

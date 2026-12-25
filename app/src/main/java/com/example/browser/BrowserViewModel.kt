@@ -1041,6 +1041,15 @@ class BrowserViewModel(
     }
 
     fun dismissToast() { _uiState.update { it.copy(toastMessage = null) } }
+    fun addToHomeScreen(context: android.content.Context, asApp: Boolean) {
+        val tab = _uiState.value.activeTab ?: return
+        viewModelScope.launch {
+            if (!HomeShortcuts.add(context, tab.url, tab.title, engine.webAppManifest(tab.id), asApp)) {
+                showToast("Your home screen doesn't allow adding shortcuts")
+            }
+        }
+    }
+
     fun showToast(message: String) { _uiState.update { it.copy(toastMessage = message) } }
 
     // ---- Bookmarks, History & Shortcuts ----

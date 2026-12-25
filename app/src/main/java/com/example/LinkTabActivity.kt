@@ -32,9 +32,11 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.example.browser.ExternalApps
 import com.example.browser.GoatRuntime
+import com.example.browser.HomeShortcuts
 import com.example.browser.SearchEngineBlocker
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
@@ -46,7 +48,12 @@ import org.mozilla.geckoview.WebResponse
  * A light "custom tab" for links tapped in other apps: close, domain, share and a small menu.
  * The full browser only opens if asked for from the menu (or for a download).
  */
-class LinkTabActivity : ComponentActivity() {
+open class LinkTabActivity : ComponentActivity() {
+
+    /** True for installed web apps: the bar only shows after leaving the app's site. */
+    protected open val standalone = false
+    private var startUrl = ""
+    private var manifest: JSONObject? = null
 
     private var runtime: GeckoRuntime? = null
     private var session: GeckoSession? = null
@@ -82,6 +89,7 @@ class LinkTabActivity : ComponentActivity() {
             return
         }
         currentUrl = url
+        startUrl = intent?.dataString ?: url
         buildLayout()
         onBackPressedDispatcher.addCallback(this, backCallback)
 
@@ -103,6 +111,8 @@ class LinkTabActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         val url = intent.dataString ?: return
+        // Tapping the icon of a running web app must not reload it.
+        if (standalone && url == startUrl) return
         currentUrl = url
         pageTitle = ""
         showTitle()
@@ -145,6 +155,7 @@ class LinkTabActivity : ComponentActivity() {
                 if (url.isNullOrBlank() || url == "about:blank") return
                 currentUrl = url
                 domain.text = hostOf(url)
+                updateHeader()
             }
 
             override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) {
@@ -179,6 +190,10 @@ class LinkTabActivity : ComponentActivity() {
             }
         }
         tab.progressDelegate = object : GeckoSession.ProgressDelegate {
+            override fun onPageStart(session: GeckoSession, url: String) {
+                manifest = null
+            }
+
             override fun onProgressChange(session: GeckoSession, progress: Int) {
                 this@LinkTabActivity.progress.progress = progress
                 this@LinkTabActivity.progress.visibility = if (progress in 1..99) View.VISIBLE else View.INVISIBLE
@@ -201,7 +216,11 @@ class LinkTabActivity : ComponentActivity() {
 
             override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) {
                 this@LinkTabActivity.fullScreen = fullScreen
-                header.visibility = if (fullScreen) View.GONE else View.VISIBLE
+                updateHeader()
+            }
+
+            override fun onWebAppManifest(session: GeckoSession, manifest: JSONObject) {
+                this@LinkTabActivity.manifest = manifest
             }
 
             // Downloads are handled by the full browser.
@@ -249,11 +268,15 @@ class LinkTabActivity : ComponentActivity() {
             menu.add(0, MENU_RELOAD, 1, "Reload")
             if (canGoForward) menu.add(0, MENU_FORWARD, 2, "Forward")
             menu.add(0, MENU_COPY, 3, "Copy link")
+            menu.add(0, MENU_SHORTCUT, 4, "Add shortcut to home screen")
+            menu.add(0, MENU_INSTALL, 5, "Install app")
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
                     MENU_OPEN -> openInBrowser()
                     MENU_RELOAD -> session?.reload()
                     MENU_FORWARD -> session?.goForward()
+                    MENU_SHORTCUT -> pinToHome(asApp = false)
+                    MENU_INSTALL -> pinToHome(asApp = true)
                     MENU_COPY -> {
                         getSystemService(ClipboardManager::class.java)
                             .setPrimaryClip(ClipData.newPlainText("Link", currentUrl))
@@ -264,6 +287,19 @@ class LinkTabActivity : ComponentActivity() {
             }
             show()
         }
+    }
+
+    private fun pinToHome(asApp: Boolean) {
+        lifecycleScope.launch {
+            if (!HomeShortcuts.add(applicationContext, currentUrl, pageTitle, manifest, asApp)) {
+                Toast.makeText(this@LinkTabActivity, "Your home screen doesn't allow adding shortcuts", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun updateHeader() {
+        val inApp = standalone && hostOf(currentUrl) == hostOf(startUrl)
+        header.visibility = if (fullScreen || inApp) View.GONE else View.VISIBLE
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
@@ -367,6 +403,7 @@ class LinkTabActivity : ComponentActivity() {
         }
         setContentView(root)
         applyColors()
+        updateHeader()
     }
 
     private companion object {
@@ -376,5 +413,7 @@ class LinkTabActivity : ComponentActivity() {
         const val MENU_RELOAD = 2
         const val MENU_FORWARD = 3
         const val MENU_COPY = 4
+        const val MENU_SHORTCUT = 5
+        const val MENU_INSTALL = 6
     }
 }

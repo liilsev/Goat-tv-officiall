@@ -834,7 +834,9 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         onOpenHistory = { viewModel.setOverlay(BrowserOverlay.HISTORY) },
                         onOpenExtensions = { viewModel.setOverlay(BrowserOverlay.EXTENSIONS) },
                         onOpenSettings = { viewModel.setOverlay(BrowserOverlay.SETTINGS) },
-                        onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) }
+                        onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) },
+                        onAddShortcut = { viewModel.addToHomeScreen(context, asApp = false); viewModel.setOverlay(BrowserOverlay.NONE) },
+                        onInstallApp = { viewModel.addToHomeScreen(context, asApp = true); viewModel.setOverlay(BrowserOverlay.NONE) }
                     )
 
                     BrowserOverlay.MEDIA -> MediaRadarSheet(
