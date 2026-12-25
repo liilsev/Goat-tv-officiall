@@ -595,6 +595,14 @@
     requestAnimationFrame(syncInlinePlayer);
   }
 
+  // A page can expose its real media only after its player initializes. Run a
+  // short burst of scans after navigation instead of relying on one page-stop scan.
+  function scheduleBurstScans() {
+    [250, 700, 1400, 2800, 5200, 9000, 15000].forEach((delay) => {
+      setTimeout(() => scan(), delay);
+    });
+  }
+
   function handlePossibleSpaNavigation() {
     if (location.href !== lastPageHref) {
       lastPageHref = location.href;
@@ -602,8 +610,7 @@
       latestTabMedia = null;
       dismissedForPage = false;
       restoreSiteVideo();
-      setTimeout(scan, 350);
-      setTimeout(scan, 1400);
+      scheduleBurstScans();
     }
   }
 
@@ -890,12 +897,14 @@
 
   notifyReady();
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', scan, { once: true });
+    document.addEventListener('DOMContentLoaded', () => {
+      scan();
+      scheduleBurstScans();
+    }, { once: true });
   } else {
     scan();
+    scheduleBurstScans();
   }
-  setTimeout(scan, 1000);
-  setTimeout(scan, 2800);
   setInterval(() => {
     scan();
     if (useAppVideoPlayer && !dismissedForPage) scheduleInlineSync();
