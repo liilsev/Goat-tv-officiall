@@ -219,17 +219,19 @@
   }
 
   function resolveTabPageUrl(details) {
-    if (details && details.tabId != null && tabUrlMap.has(details.tabId)) {
-      const mapped = tabUrlMap.get(details.tabId);
-      if (mapped && (mapped.startsWith("http://") || mapped.startsWith("https://"))) {
-        return mapped;
-      }
-    }
+    // documentUrl is tied to the request's actual owning document and is more
+    // reliable than the tab URL during SPA navigation (e.g. YouTube watch pages).
     if (details && details.documentUrl && details.documentUrl.startsWith("http")) {
       return details.documentUrl;
     }
     if (details && details.originUrl && details.originUrl.startsWith("http")) {
       return details.originUrl;
+    }
+    if (details && details.tabId != null && tabUrlMap.has(details.tabId)) {
+      const mapped = tabUrlMap.get(details.tabId);
+      if (mapped && (mapped.startsWith("http://") || mapped.startsWith("https://"))) {
+        return mapped;
+      }
     }
     return (details && details.url) || "";
   }
@@ -416,7 +418,9 @@
       return;
     }
     if (msg.type !== "MEDIA_DETECTED" || !Array.isArray(msg.items)) return;
-    const tabUrl = (sender && sender.tab && sender.tab.url) || msg.pageUrl || "";
+    // The content script's location.href tracks SPA route changes immediately;
+    // sender.tab.url can briefly remain on the previous route.
+    const tabUrl = msg.pageUrl || (sender && sender.tab && sender.tab.url) || "";
     const tabTitle = (sender && sender.tab && sender.tab.title) || msg.pageTitle || "";
     const tabId = sender && sender.tab ? sender.tab.id : null;
     const filtered = [];
