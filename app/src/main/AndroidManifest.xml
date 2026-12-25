@@ -79,21 +79,30 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="http" />
-                <data android:scheme="https" />
+                <data android:scheme="goatbrowser" android:host="telegram-auth" />
             </intent-filter>
+        </activity>
+
+        <!-- Links from other apps open here, on top of them, instead of in the full browser. -->
+        <activity
+            android:name=".LinkTabActivity"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.GoatBrowser"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="goatbrowser" android:host="telegram-auth" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
             </intent-filter>
         </activity>
 
         <service
             android:name=".GoatCustomTabsService"
-            android:exported="true"
-            android:permission="android.permission.BIND_CUSTOM_TABS_SERVICE">
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.support.customtabs.action.CustomTabsService" />
             </intent-filter>

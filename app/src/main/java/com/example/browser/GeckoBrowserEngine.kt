@@ -21,7 +21,6 @@ import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.ContentBlocking
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
-import org.mozilla.geckoview.GeckoRuntimeSettings
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.GeckoView
@@ -110,31 +109,8 @@ class GeckoBrowserEngine(
     ) {
         if (runtime != null) return
         try {
-            val contentBlockingSettings = ContentBlocking.Settings.Builder()
-                .antiTracking(
-                    if (trackingProtectionEnabled) {
-                        ContentBlocking.AntiTracking.DEFAULT or ContentBlocking.AntiTracking.STP
-                    } else {
-                        ContentBlocking.AntiTracking.NONE
-                    }
-                )
-                .safeBrowsing(ContentBlocking.SafeBrowsing.DEFAULT)
-                .cookieBehavior(ContentBlocking.CookieBehavior.ACCEPT_NON_TRACKERS)
-                .build()
-
-            val runtimeSettings = GeckoRuntimeSettings.Builder()
-                .javaScriptEnabled(javaScriptEnabled)
-                .consoleOutput(false)
-                .aboutConfigEnabled(false)
-                // Lets "Add to Firefox" work on addons.mozilla.org.
-                .extensionsWebAPIEnabled(true)
-                .automaticFontSizeAdjustment(true)
-                .contentBlocking(contentBlockingSettings)
-                .preferredColorScheme(GeckoRuntimeSettings.COLOR_SCHEME_SYSTEM)
-                .build()
-
             appContext = context.applicationContext
-            runtime = GeckoRuntime.create(context.applicationContext, runtimeSettings)
+            runtime = GoatRuntime.get(context, javaScriptEnabled, trackingProtectionEnabled)
             runtime?.webExtensionController?.setPromptDelegate(extensionPromptDelegate)
             isReady = true
             refreshInstalledExtensions()
@@ -1447,7 +1423,7 @@ class GeckoBrowserEngine(
         lastForwardState.clear()
         installedExtensions.clear()
         extensionThread.quitSafely()
-        runtime?.shutdown()
+        // The runtime is shared with LinkTabActivity and stays for the whole process.
         runtime = null
         isReady = false
     }

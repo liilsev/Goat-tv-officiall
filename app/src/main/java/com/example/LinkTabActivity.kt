@@ -1,0 +1,333 @@
+package com.example
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.net.Uri
+import android.os.Bundle
+import android.text.TextUtils
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.PopupMenu
+import android.widget.ProgressBar
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
+import com.example.browser.ExternalApps
+import com.example.browser.GoatRuntime
+import com.example.browser.SearchEngineBlocker
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import org.mozilla.geckoview.AllowOrDeny
+import org.mozilla.geckoview.GeckoResult
+import org.mozilla.geckoview.GeckoRuntime
+import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.GeckoView
+import org.mozilla.geckoview.WebResponse
+
+/**
+ * A light "custom tab" for links tapped in other apps: close, domain, share and a small menu.
+ * The full browser only opens if asked for from the menu (or for a download).
+ */
+class LinkTabActivity : ComponentActivity() {
+
+    private var runtime: GeckoRuntime? = null
+    private var session: GeckoSession? = null
+    private var currentUrl = ""
+    private var pageTitle = ""
+    private var canGoBack = false
+    private var canGoForward = false
+    private var fullScreen = false
+
+    private lateinit var header: LinearLayout
+    private lateinit var domain: TextView
+    private lateinit var progress: ProgressBar
+    private lateinit var geckoView: GeckoView
+
+    private val backCallback = object : OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() {
+            when {
+                fullScreen -> session?.exitFullScreen()
+                canGoBack -> session?.goBack()
+                else -> finish()
+            }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val url = savedInstanceState?.getString(KEY_URL) ?: intent?.dataString
+        if (url.isNullOrBlank()) {
+            finish()
+            return
+        }
+        currentUrl = url
+        buildLayout()
+        onBackPressedDispatcher.addCallback(this, backCallback)
+
+        lifecycleScope.launch {
+            val prefs = (application as GoatBrowserApp).preferences.stateFlow.first()
+            val engine = runCatching {
+                GoatRuntime.get(applicationContext, prefs.javaScriptEnabled, prefs.trackingProtectionEnabled)
+            }.getOrElse {
+                openInBrowser()
+                return@launch
+            }
+            runtime = engine
+            openSession(engine, prefs.trackingProtectionEnabled, SearchEngineBlocker.redirectIfBlocked(currentUrl) ?: currentUrl)
+        }
+    }
+
+    /** Another link arrived while this tab is on top. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val url = intent.dataString ?: return
+        currentUrl = url
+        session?.loadUri(SearchEngineBlocker.redirectIfBlocked(url) ?: url)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_URL, currentUrl)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        session?.setActive(true)
+    }
+
+    override fun onStop() {
+        session?.setActive(false)
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        if (session != null) geckoView.releaseSession()
+        session?.close()
+        session = null
+        super.onDestroy()
+    }
+
+    private fun openSession(engine: GeckoRuntime, trackingProtection: Boolean, url: String) {
+        val tab = GeckoSession()
+        tab.settings.useTrackingProtection = trackingProtection
+        tab.navigationDelegate = object : GeckoSession.NavigationDelegate {
+            override fun onLocationChange(
+                session: GeckoSession,
+                url: String?,
+                perms: MutableList<GeckoSession.PermissionDelegate.ContentPermission>,
+                hasUserGesture: Boolean
+            ) {
+                if (url.isNullOrBlank() || url == "about:blank") return
+                currentUrl = url
+                domain.text = Uri.parse(url).host?.removePrefix("www.") ?: url
+            }
+
+            override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) {
+                this@LinkTabActivity.canGoBack = canGoBack
+            }
+
+            override fun onCanGoForward(session: GeckoSession, canGoForward: Boolean) {
+                this@LinkTabActivity.canGoForward = canGoForward
+            }
+
+            override fun onLoadRequest(
+                session: GeckoSession,
+                request: GeckoSession.NavigationDelegate.LoadRequest
+            ): GeckoResult<AllowOrDeny>? {
+                val target = request.uri
+                SearchEngineBlocker.redirectIfBlocked(target)?.let {
+                    session.loadUri(it)
+                    return GeckoResult.fromValue(AllowOrDeny.DENY)
+                }
+                if (ExternalApps.isExternalScheme(target)) {
+                    ExternalApps.schemeRequest(this@LinkTabActivity, target) { session.loadUri(it) }
+                        ?.let { askToOpen(it.open) }
+                    return GeckoResult.fromValue(AllowOrDeny.DENY)
+                }
+                return GeckoResult.fromValue(AllowOrDeny.ALLOW)
+            }
+
+            // Links that want a new window stay in this tab.
+            override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession>? {
+                session.loadUri(uri)
+                return null
+            }
+        }
+        tab.progressDelegate = object : GeckoSession.ProgressDelegate {
+            override fun onProgressChange(session: GeckoSession, progress: Int) {
+                this@LinkTabActivity.progress.progress = progress
+                this@LinkTabActivity.progress.visibility = if (progress in 1..99) View.VISIBLE else View.INVISIBLE
+            }
+
+            override fun onPageStop(session: GeckoSession, success: Boolean) {
+                val visited = currentUrl
+                if (!success || !visited.startsWith("http")) return
+                val repository = (application as GoatBrowserApp).repository
+                lifecycleScope.launch {
+                    repository.recordHistory(pageTitle.ifBlank { Uri.parse(visited).host ?: visited }, visited)
+                }
+            }
+        }
+        tab.contentDelegate = object : GeckoSession.ContentDelegate {
+            override fun onTitleChange(session: GeckoSession, title: String?) {
+                pageTitle = title.orEmpty()
+            }
+
+            override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) {
+                this@LinkTabActivity.fullScreen = fullScreen
+                header.visibility = if (fullScreen) View.GONE else View.VISIBLE
+            }
+
+            // Downloads are handled by the full browser.
+            override fun onExternalResponse(session: GeckoSession, response: WebResponse) {
+                runCatching { response.body?.close() }
+                openInBrowser(response.uri)
+            }
+
+            override fun onCrash(session: GeckoSession) = reopen(session)
+
+            override fun onKill(session: GeckoSession) = reopen(session)
+
+            private fun reopen(session: GeckoSession) {
+                runtime?.let { if (!session.isOpen) session.open(it) }
+                session.loadUri(currentUrl)
+            }
+        }
+        tab.open(engine)
+        geckoView.setSession(tab)
+        session = tab
+        tab.loadUri(url)
+    }
+
+    private fun askToOpen(open: () -> Unit) {
+        android.app.AlertDialog.Builder(this)
+            .setMessage("Open this link in another app?")
+            .setPositiveButton("Open") { _, _ -> open() }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun openInBrowser(url: String = currentUrl) {
+        startActivity(
+            Intent(this, MainActivity::class.java)
+                .setAction(Intent.ACTION_VIEW)
+                .setData(Uri.parse(url))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        finish()
+    }
+
+    private fun showMenu(anchor: View) {
+        PopupMenu(this, anchor).apply {
+            menu.add(0, MENU_OPEN, 0, "Open in Goat Browser")
+            menu.add(0, MENU_RELOAD, 1, "Reload")
+            if (canGoForward) menu.add(0, MENU_FORWARD, 2, "Forward")
+            menu.add(0, MENU_COPY, 3, "Copy link")
+            setOnMenuItemClickListener { item ->
+                when (item.itemId) {
+                    MENU_OPEN -> openInBrowser()
+                    MENU_RELOAD -> session?.reload()
+                    MENU_FORWARD -> session?.goForward()
+                    MENU_COPY -> {
+                        getSystemService(ClipboardManager::class.java)
+                            .setPrimaryClip(ClipData.newPlainText("Link", currentUrl))
+                        Toast.makeText(this@LinkTabActivity, "Link copied", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                true
+            }
+            show()
+        }
+    }
+
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+
+    private fun headerButton(symbol: String, label: String, onClick: (View) -> Unit) = TextView(this).apply {
+        text = symbol
+        contentDescription = label
+        textSize = 22f
+        setTextColor(Color.WHITE)
+        gravity = Gravity.CENTER
+        setOnClickListener(onClick)
+        layoutParams = LinearLayout.LayoutParams(dp(48), MATCH_PARENT)
+    }
+
+    private fun buildLayout() {
+        val background = Color.parseColor("#09070F")
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
+
+        domain = TextView(this).apply {
+            text = Uri.parse(currentUrl).host?.removePrefix("www.") ?: currentUrl
+            textSize = 17f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            isSingleLine = true
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(dp(8), 0, dp(8), 0)
+            layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+        }
+        header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), 0, dp(4), 0)
+            addView(headerButton("✕", "Close") { finish() })
+            // Minimize: back to where you were, the page stays in recent apps.
+            addView(headerButton("⌄", "Minimize") { moveTaskToBack(true) })
+            addView(domain)
+            addView(headerButton("↗", "Share") {
+                ExternalApps.share(this@LinkTabActivity, pageTitle, null, currentUrl)
+            })
+            addView(headerButton("⋮", "More") { showMenu(it) })
+        }
+        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            visibility = View.INVISIBLE
+        }
+        geckoView = GeckoView(this)
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(background)
+            addView(header, LinearLayout.LayoutParams(MATCH_PARENT, dp(56)))
+            addView(
+                FrameLayout(this@LinkTabActivity).apply {
+                    addView(geckoView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+                    addView(progress, FrameLayout.LayoutParams(MATCH_PARENT, dp(3), Gravity.TOP))
+                },
+                LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f)
+            )
+        }
+        // Keep the header below the status bar and the page above the keyboard and navigation bar.
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+        setContentView(root)
+    }
+
+    private companion object {
+        const val KEY_URL = "url"
+        const val MENU_OPEN = 1
+        const val MENU_RELOAD = 2
+        const val MENU_FORWARD = 3
+        const val MENU_COPY = 4
+    }
+}

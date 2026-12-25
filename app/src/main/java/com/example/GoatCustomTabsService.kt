@@ -7,7 +7,7 @@ import androidx.browser.customtabs.CustomTabsSessionToken
 
 /**
  * Exposes Goat Browser to apps that use Android Custom Tabs (Telegram, social apps, etc.).
- * Custom Tabs are opened in MainActivity, which uses the same GeckoView browser engine.
+ * Custom Tabs are opened in LinkTabActivity, which shares the browser's GeckoRuntime.
  */
 class GoatCustomTabsService : CustomTabsService() {
     override fun warmup(flags: Long): Boolean = true

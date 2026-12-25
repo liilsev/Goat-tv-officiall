@@ -150,8 +150,6 @@ private data class TelegramShareDraft(
 
 class MainActivity : ComponentActivity() {
 
-    private var isCustomTabLaunch by mutableStateOf(false)
-
     private val viewModel: BrowserViewModel by viewModels {
         val app = application as GoatBrowserApp
         BrowserViewModel.Factory(app.repository, app.preferences, app.downloadEngine)
@@ -162,7 +160,6 @@ class MainActivity : ComponentActivity() {
         com.example.browser.GeckoBrowserEngine.hostActivity = java.lang.ref.WeakReference(this)
         enableEdgeToEdge()
         val telegramCallback = consumeTelegramAuthIntent(intent)
-        isCustomTabLaunch = isCustomTabsIntent(intent)
         viewModel.initialize(applicationContext, if (telegramCallback) null else intent?.dataString)
         viewModel.openOverlayFromNotification(intent?.getStringExtra(BrowserNotifications.EXTRA_OPEN_OVERLAY))
 
@@ -198,7 +195,7 @@ class MainActivity : ComponentActivity() {
                 glassStyle = glassStyle,
                 cornerStyle = cornerStyle
             ) {
-                GoatBrowserRoot(viewModel = viewModel, isCustomTab = isCustomTabLaunch)
+                GoatBrowserRoot(viewModel = viewModel)
             }
         }
     }
@@ -240,7 +237,6 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         val telegramCallback = consumeTelegramAuthIntent(intent)
-        isCustomTabLaunch = isCustomTabsIntent(intent)
         intent.getStringExtra(BrowserNotifications.EXTRA_OPEN_OVERLAY)?.let { overlay ->
             viewModel.openOverlayFromNotification(overlay)
         }
@@ -248,10 +244,6 @@ class MainActivity : ComponentActivity() {
             viewModel.openNewTab(url = url, isPrivate = false)
         }
     }
-
-    private fun isCustomTabsIntent(intent: Intent?): Boolean =
-        intent?.extras?.containsKey("android.support.customtabs.extra.SESSION") == true ||
-            intent?.extras?.containsKey("androidx.browser.customtabs.extra.SESSION") == true
 
     private fun consumeTelegramAuthIntent(intent: Intent?): Boolean {
         val uri = intent?.data ?: return false
@@ -264,7 +256,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun GoatBrowserRoot(viewModel: BrowserViewModel, isCustomTab: Boolean = false) {
+fun GoatBrowserRoot(viewModel: BrowserViewModel) {
     val context = LocalContext.current
     var showGoatAddonStore by remember { mutableStateOf(false) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -562,7 +554,6 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel, isCustomTab: Boolean = false) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = if (isCustomTab) 56.dp else 0.dp)
                 .then(
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && pageBlur > 0.dp) {
                         Modifier.blur(
@@ -703,35 +694,6 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel, isCustomTab: Boolean = false) {
             }
         }
 
-        if (isCustomTab) {
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .height(56.dp)
-                    .background(palette.glassFillElevated)
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Text("✕", modifier = Modifier.clickable { (context as? Activity)?.finish() }.padding(8.dp), color = palette.textPrimary, fontSize = 22.sp)
-                Text(
-                    text = runCatching { Uri.parse(activeTab.url).host ?: activeTab.url }.getOrDefault(activeTab.url),
-                    modifier = Modifier.weight(1f),
-                    color = palette.textPrimary,
-                    maxLines = 1
-                )
-                Text("↗", modifier = Modifier.clickable {
-                    val share = Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, activeTab.url)
-                    }
-                    context.startActivity(Intent.createChooser(share, "Share link"))
-                }.padding(8.dp), color = palette.textPrimary, fontSize = 22.sp)
-                Text("⋮", modifier = Modifier.clickable { viewModel.setOverlay(BrowserOverlay.MENU) }.padding(8.dp), color = palette.textPrimary, fontSize = 22.sp)
-            }
-        }
-
         // Address bar scrim
         AnimatedVisibility(visible = state.isAddressBarEditing, enter = fadeIn(), exit = fadeOut()) {
             Box(
@@ -744,7 +706,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel, isCustomTab: Boolean = false) {
 
         // Floating Find-in-Page Bar (top) & Bottom Glass Toolbar / Auto-Hide Bubble
         CompositionLocalProvider(LocalGlassBackdrop provides pageGlass) {
-            if (!isCustomTab && !state.isFullScreen && state.overlay == BrowserOverlay.NONE) {
+            if (!state.isFullScreen && state.overlay == BrowserOverlay.NONE) {
                 FloatingFindInPageBar(
                     state = state.findInPage,
                     isPrivate = activeTab.isPrivate,
@@ -1236,7 +1198,12 @@ private fun openExternalTelegramLink(context: Context, deepLink: String, onMessa
         // Do not open the OAuth URL inside Goat Browser's own Gecko tab.
         // When Goat is the default browser, ACTION_VIEW would route the HTTPS
         // callback back into this browser and can swallow the custom-scheme return.
-        val customTabsPackage = CustomTabsClient.getPackageName(context, null)
+        val others = context.packageManager
+            .queryIntentActivities(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.invalid/")), android.content.pm.PackageManager.MATCH_ALL)
+            .map { it.activityInfo.packageName }
+            .filter { it != context.packageName }
+        val customTabsPackage = CustomTabsClient.getPackageName(context, null)?.takeIf { it != context.packageName }
+            ?: CustomTabsClient.getPackageName(context, others, true)?.takeIf { it != context.packageName }
         if (!customTabsPackage.isNullOrBlank()) {
             val customTab = CustomTabsIntent.Builder().build()
             customTab.intent.setPackage(customTabsPackage)
@@ -1244,7 +1211,9 @@ private fun openExternalTelegramLink(context: Context, deepLink: String, onMessa
             onMessage("Finish Telegram sign-in in the secure browser tab, then return to Goat Browser")
         } else {
             val externalIntent = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
-            context.startActivity(Intent.createChooser(externalIntent, "Open Telegram sign-in in an external browser"))
+            val chooser = Intent.createChooser(externalIntent, "Open Telegram sign-in in an external browser")
+                .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(android.content.ComponentName(context, LinkTabActivity::class.java)))
+            context.startActivity(chooser)
             onMessage("Choose Chrome or another external browser to finish Telegram sign-in")
         }
     }.onFailure {
