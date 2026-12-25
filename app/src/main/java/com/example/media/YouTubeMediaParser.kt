@@ -14,7 +14,9 @@ import java.nio.charset.StandardCharsets
  */
 object YouTubeMediaParser {
 
-    private val chunkOnlyParams = setOf("range", "rn", "rbuf", "ump", "sabr", "alr")
+    // Keep SABR mode intact: removing it can invalidate newer YouTube CDN playback URLs.
+    // Only strip request/chunk bookkeeping parameters that are not part of stream selection.
+    private val chunkOnlyParams = setOf("range", "rn", "rbuf", "ump", "alr")
     private val youtubeAdParams = setOf("adformat", "ad_flags", "adunit", "ad_type", "oad")
 
     private val knownItagLabels = mapOf(
