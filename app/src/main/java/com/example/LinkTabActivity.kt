@@ -283,7 +283,7 @@ open class LinkTabActivity : ComponentActivity() {
                     MENU_INSTALL -> pinToHome(asApp = true)
                     MENU_COPY -> {
                         getSystemService(ClipboardManager::class.java)
-                            .setPrimaryClip(ClipData.newPlainText("Link", currentUrl))
+                            .setPrimaryClip(ClipData.newPlainText("Goat Browser", currentUrl))
                         Toast.makeText(this@LinkTabActivity, "Link copied", Toast.LENGTH_SHORT).show()
                     }
                 }

@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.ui.components.CopiedLinkPrompt
 import com.example.ui.designsystem.styled
 import com.example.ui.designsystem.themed
 import com.example.ui.designsystem.LocalColorTheme
@@ -1087,6 +1088,12 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                 )
             }
         }
+
+        CopiedLinkPrompt(
+            onDownload = { viewModel.handleCopiedLink(it, stream = false) },
+            onStream = { viewModel.handleCopiedLink(it, stream = true) },
+            onSendToBot = { requestTelegramShare(it, "", "", it) }
+        )
 
         // Keep the add-on catalog in a dedicated in-app dialog, never a browser tab.
         if (showGoatAddonStore) {

@@ -684,6 +684,18 @@ class BrowserViewModel(
         downloadEngine?.convertSubtitleDownload(item, targetFormat) { msg -> showToast(msg) }
     }
 
+    /** A copied media file is used directly; a web page is opened so Media Radar can find its video. */
+    fun handleCopiedLink(url: String, stream: Boolean) {
+        val category = MediaFormatHelper.inferCategory(url)
+        if (category != MediaCategory.OTHER) {
+            if (stream && category != MediaCategory.SUBTITLE) previewManualUrl(url) else addManualDownloadUrl(url)
+            return
+        }
+        openNewTab(url = url, isPrivate = false)
+        setOverlay(BrowserOverlay.MEDIA)
+        showToast(if (stream) "Play the video, then pick it in Media Radar" else "Pick the video in Media Radar to download it")
+    }
+
     fun openStreamPreview(
         url: String,
         title: String,
