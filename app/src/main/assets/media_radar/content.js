@@ -910,7 +910,16 @@
     if (useAppVideoPlayer && !dismissedForPage) scheduleInlineSync();
   }, 4000);
   try {
-    const obs = new MutationObserver(() => scan());
+    // A scan reads the whole page, and busy pages change many times a second:
+    // collect the changes and scan at most once every two seconds.
+    let changeScan = null;
+    const obs = new MutationObserver(() => {
+      if (changeScan) return;
+      changeScan = setTimeout(() => {
+        changeScan = null;
+        scan();
+      }, 2000);
+    });
     obs.observe(document.documentElement, { childList: true, subtree: true });
   } catch (_) {}
 })();
