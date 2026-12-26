@@ -2,6 +2,8 @@ package com.example.ui.components
 
 import android.content.Context
 import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.view.LayoutInflater
@@ -60,27 +62,39 @@ private object NewsAds {
         requestedAt = now
         error = null
 
-        // One request at a time: the batch call (loadAds) is the suspect for "Invalid template ID".
-        var received = 0
-        var loader: AdLoader? = null
-        loader = AdLoader.Builder(context.applicationContext, adUnitId)
+        requestOne(context.applicationContext, adUnitId, received = 0, retried = false)
+    }
+
+    /**
+     * One request at a time, each with its own loader: the batch call (loadAds) is the suspect
+     * for "Invalid template ID", and a loader that is still busy ignores another request.
+     */
+    private fun requestOne(context: Context, adUnitId: String, received: Int, retried: Boolean) {
+        val main = Handler(Looper.getMainLooper())
+        AdLoader.Builder(context, adUnitId)
             .forNativeAd { ad ->
                 if (received == 0) {
                     ads.forEach { it.destroy() }
                     ads.clear()
                 }
-                received++
                 ads.add(ad)
-                if (received < NEWS_AD_COUNT) loader?.loadAd(AdRequest.Builder().build())
+                error = null
+                if (received + 1 < NEWS_AD_COUNT) {
+                    main.postDelayed({ requestOne(context, adUnitId, received + 1, retried = false) }, 1_000L)
+                }
             }
             .withAdListener(object : AdListener() {
                 override fun onAdFailedToLoad(loadError: LoadAdError) {
                     Log.w("HomeNewsAds", "Native ad failed (${loadError.code}): ${loadError.message}")
-                    error = "Ad error ${loadError.code}: ${loadError.message}"
+                    if (!retried) {
+                        main.postDelayed({ requestOne(context, adUnitId, received, retried = true) }, 5_000L)
+                    } else {
+                        error = "Ad error ${loadError.code}: ${loadError.message}"
+                    }
                 }
             })
             .build()
-        loader.loadAd(AdRequest.Builder().build())
+            .loadAd(AdRequest.Builder().build())
     }
 }
 
@@ -98,7 +112,11 @@ fun HomeNewsAds(isPrivate: Boolean, modifier: Modifier = Modifier) {
 
     Column(modifier.fillMaxWidth().testTag("home_news_ads")) {
         val problem = NewsAds.error
-        if (NewsAds.ads.isEmpty() && problem != null) {
+        NewsAds.ads.forEach { ad ->
+            key(ad) { NewsAdCard(ad, isPrivate, Modifier.padding(bottom = 14.dp)) }
+        }
+        // Below the cards, so a failed second or third ad can be seen too.
+        if (problem != null) {
             LiquidGlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = GlassShapes.CardLarge,
@@ -107,9 +125,6 @@ fun HomeNewsAds(isPrivate: Boolean, modifier: Modifier = Modifier) {
             ) {
                 Text(problem, style = MaterialTheme.typography.labelSmall, color = palette.textTertiary)
             }
-        }
-        NewsAds.ads.forEach { ad ->
-            key(ad) { NewsAdCard(ad, isPrivate, Modifier.padding(bottom = 14.dp)) }
         }
     }
 }
