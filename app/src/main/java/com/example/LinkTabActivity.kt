@@ -20,6 +20,9 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
+import com.example.browser.AppOpenRequest
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.PopupMenu
@@ -182,7 +185,7 @@ open class LinkTabActivity : ComponentActivity() {
                 }
                 if (ExternalApps.isExternalScheme(target)) {
                     ExternalApps.schemeRequest(this@LinkTabActivity, target) { session.loadUri(it) }
-                        ?.let { askToOpen(it.open) }
+                        ?.let { showOpenWith(it) }
                     return GeckoResult.fromValue(AllowOrDeny.DENY)
                 }
                 return GeckoResult.fromValue(AllowOrDeny.ALLOW)
@@ -249,12 +252,35 @@ open class LinkTabActivity : ComponentActivity() {
         tab.loadUri(url)
     }
 
-    private fun askToOpen(open: () -> Unit) {
-        android.app.AlertDialog.Builder(this)
-            .setMessage("Open this link in another app?")
-            .setPositiveButton("Open") { _, _ -> open() }
-            .setNegativeButton("Cancel", null)
-            .show()
+    private var openWithBar: View? = null
+
+    /** Icons of the apps that can take the link, in a strip under the toolbar. */
+    private fun showOpenWith(request: AppOpenRequest) {
+        openWithBar?.let { root.removeView(it) }
+        val strip = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor((header.background as? ColorDrawable)?.color ?: Color.DKGRAY)
+        }
+        fun dismiss() {
+            root.removeView(strip)
+            openWithBar = null
+        }
+        fun button(image: Drawable?, label: String, onClick: () -> Unit) = ImageButton(this).apply {
+            setImageDrawable(image)
+            contentDescription = label
+            background = null
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            layoutParams = LinearLayout.LayoutParams(dp(52), dp(52))
+            setOnClickListener { onClick() }
+        }
+        request.apps.take(6).forEach { app ->
+            strip.addView(button(app.icon ?: getDrawable(R.drawable.ic_tab_share), app.name) { dismiss(); app.open() })
+        }
+        strip.addView(button(getDrawable(R.drawable.ic_tab_close), "Stay here") { dismiss() })
+        root.addView(strip, 1, LinearLayout.LayoutParams(MATCH_PARENT, dp(52)))
+        openWithBar = strip
     }
 
     private fun openInBrowser(url: String = currentUrl) {

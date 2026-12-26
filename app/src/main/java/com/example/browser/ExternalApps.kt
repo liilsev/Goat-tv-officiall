@@ -3,10 +3,14 @@ package com.example.browser
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.Drawable
 import android.net.Uri
 
-/** A pending "open this in another app?" question. */
-data class AppOpenRequest(val appName: String, val open: () -> Unit)
+/** One app that can take a link. */
+data class AppChoice(val name: String, val icon: Drawable?, val open: () -> Unit)
+
+/** A link another app can open: the toolbar shows these apps' icons. */
+data class AppOpenRequest(val apps: List<AppChoice>)
 
 /** Hands links and shares over to other installed apps. */
 object ExternalApps {
@@ -14,6 +18,7 @@ object ExternalApps {
     private val internalSchemes = setOf(
         "http", "https", "about", "file", "content", "javascript", "data", "blob", "resource", "moz-extension"
     )
+    private const val MAX_APPS = 8
     private val askedHosts = mutableSetOf<String>()
 
     fun share(context: Context, title: String?, text: String?, url: String?): Boolean {
@@ -45,9 +50,20 @@ object ExternalApps {
         intent.selector = null
         val fallback = intent.getStringExtra("browser_fallback_url")
             ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
-        return AppOpenRequest("another app") {
-            if (!start(context, intent)) fallback?.let(loadFallback)
+        fun openWith(target: Intent) {
+            if (!start(context, target)) fallback?.let(loadFallback)
         }
+        val packages = context.packageManager
+        val apps = packages.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+            .filter { it.activityInfo.packageName != context.packageName }
+            .distinctBy { it.activityInfo.packageName }
+            .take(MAX_APPS)
+            .map { match ->
+                val target = Intent(intent).setPackage(match.activityInfo.packageName)
+                AppChoice(match.loadLabel(packages).toString(), match.loadIcon(packages)) { openWith(target) }
+            }
+        // Android may hide the app from us although it can still be started.
+        return AppOpenRequest(apps.ifEmpty { listOf(AppChoice("Open in app", null) { openWith(intent) }) })
     }
 
     /** A web link that an installed app (not a browser) claims, e.g. youtube.com. Asked once per site. */
@@ -62,13 +78,20 @@ object ExternalApps {
         val browsers = handlers(Uri.parse("https://example.invalid/"), PackageManager.MATCH_ALL)
             .map { it.activityInfo.packageName }
             .toSet()
-        val match = handlers(uri, PackageManager.GET_RESOLVED_FILTER).firstOrNull {
-            val name = it.activityInfo.packageName
-            name != context.packageName && name !in browsers && (it.filter?.countDataAuthorities() ?: 0) > 0
-        } ?: return null
+        val apps = handlers(uri, PackageManager.GET_RESOLVED_FILTER)
+            .filter {
+                val name = it.activityInfo.packageName
+                name != context.packageName && name !in browsers && (it.filter?.countDataAuthorities() ?: 0) > 0
+            }
+            .distinctBy { it.activityInfo.packageName }
+            .take(MAX_APPS)
+            .map { match ->
+                val intent = Intent(Intent.ACTION_VIEW, uri).setPackage(match.activityInfo.packageName)
+                AppChoice(match.loadLabel(packages).toString(), match.loadIcon(packages)) { start(context, intent) }
+            }
+        if (apps.isEmpty()) return null
         askedHosts.add(host)
-        val intent = Intent(Intent.ACTION_VIEW, uri).setPackage(match.activityInfo.packageName)
-        return AppOpenRequest(match.loadLabel(packages).toString()) { start(context, intent) }
+        return AppOpenRequest(apps)
     }
 
     private fun start(context: Context, intent: Intent): Boolean =

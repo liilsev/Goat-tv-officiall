@@ -501,23 +501,12 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
         )
     }
 
-    appOpenRequest?.let { request ->
-        AlertDialog(
-            onDismissRequest = viewModel::dismissAppOpenRequest,
-            containerColor = palette.glassFillElevated,
-            title = { Text("Open in ${request.appName}?", color = palette.textPrimary) },
-            text = { Text("This link can be opened outside the browser.", color = palette.textSecondary) },
-            confirmButton = {
-                TextButton(onClick = { viewModel.dismissAppOpenRequest(); request.open() }) {
-                    Text("Open", color = palette.accentBright)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = viewModel::dismissAppOpenRequest) {
-                    Text("Stay here", color = palette.textSecondary)
-                }
-            }
-        )
+    // The icons leave by themselves if they are ignored, or with their tab.
+    LaunchedEffect(appOpenRequest, activeTab.id) {
+        if (appOpenRequest != null) {
+            delay(15_000L)
+            viewModel.dismissAppOpenRequest()
+        }
     }
 
     LaunchedEffect(state.toastMessage) {
@@ -760,6 +749,8 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                     searchEngine = state.searchEngine,
                     trackingProtectionEnabled = state.trackingProtectionEnabled,
                     collapsed = isToolbarCollapsed,
+                    openWith = appOpenRequest,
+                    onDismissOpenWith = viewModel::dismissAppOpenRequest,
                     onStartEditing = {
                         isToolbarCollapsed = false
                         toolbarInteractionNonce += 1
@@ -805,7 +796,12 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                     },
                     modifier = Modifier
                         .align(if (barAtTop) Alignment.TopCenter else Alignment.BottomCenter)
-                        .offset(y = if (barAtTop) -toolbarScrollOffset else toolbarScrollOffset)
+                        // Scrolled away or not, the bar comes back while it offers apps.
+                        .offset(y = when {
+                            appOpenRequest != null -> 0.dp
+                            barAtTop -> -toolbarScrollOffset
+                            else -> toolbarScrollOffset
+                        })
                 )
                 }
                 }

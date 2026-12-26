@@ -2,6 +2,12 @@ package com.example.ui.components
 
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
+import com.example.browser.AppOpenRequest
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -92,7 +98,8 @@ import com.example.ui.designsystem.LocalGlassPalette
 private enum class BottomBarMode {
     BUBBLE,
     TOOLBAR,
-    EDITING
+    EDITING,
+    OPEN_WITH
 }
 
 /**
@@ -123,8 +130,11 @@ fun FloatingGlassBottomToolbar(
     onExpandBubble: () -> Unit,
     onCollapseToBubble: () -> Unit,
     modifier: Modifier = Modifier,
+    openWith: AppOpenRequest? = null,
+    onDismissOpenWith: () -> Unit = {},
 ) {
     val mode = when {
+        openWith != null && !isEditing -> BottomBarMode.OPEN_WITH
         isEditing -> BottomBarMode.EDITING
         collapsed && !tab.isHomePage -> BottomBarMode.BUBBLE
         else -> BottomBarMode.TOOLBAR
@@ -155,6 +165,10 @@ fun FloatingGlassBottomToolbar(
                         mediaCount = mediaCount,
                         onExpand = onExpandBubble
                     )
+                }
+
+                BottomBarMode.OPEN_WITH -> {
+                    openWith?.let { OpenWithToolbar(it, tab.isPrivate, onDismissOpenWith) }
                 }
 
                 BottomBarMode.EDITING -> {
@@ -789,6 +803,56 @@ fun FloatingFindInPageBar(
                     iconSize = 18.dp
                 )
             }
+        }
+    }
+}
+
+/** The toolbar while a link can leave the browser: just the apps' icons and a close button. */
+@Composable
+private fun OpenWithToolbar(request: AppOpenRequest, isPrivate: Boolean, onDismiss: () -> Unit) {
+    val palette = LocalGlassPalette.current
+    LiquidGlassPill(
+        modifier = Modifier.fillMaxWidth().height(52.dp).testTag("open_with_toolbar"),
+        elevated = true,
+        accented = isPrivate,
+        isPrivate = isPrivate,
+        shadowElevation = 18.dp,
+        contentPadding = PaddingValues(start = 12.dp, end = 2.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                request.apps.forEach { app ->
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .clickable(onClickLabel = "Open with ${app.name}") { onDismiss(); app.open() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val icon = remember(app) { app.icon?.toBitmap(96, 96)?.asImageBitmap() }
+                        if (icon != null) {
+                            Image(icon, contentDescription = app.name, modifier = Modifier.size(36.dp))
+                        } else {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.OpenInNew,
+                                contentDescription = app.name,
+                                tint = palette.iconActive
+                            )
+                        }
+                    }
+                }
+            }
+            LiquidGlassIconButton(
+                icon = Icons.Rounded.Close,
+                contentDescription = "Stay in the browser",
+                onClick = onDismiss,
+                isPrivate = isPrivate,
+                iconSize = 20.dp
+            )
         }
     }
 }
