@@ -50,8 +50,11 @@
     <string name="label_bookmark_saved">Bookmark saved</string>
     <string name="label_bookmark_removed">Bookmark removed</string>
     <string name="label_history_cleared">History cleared</string>
-    <string name="admob_app_id" translatable="false">ca-app-pub-3574808366120506~6600818234</string>
-    <string name="admob_home_ad_unit_id" translatable="false">ca-app-pub-3574808366120506/1754493694</string>
+    <!-- GOOGLE TEST IDS. Before the final release put back the real ones:
+         app ca-app-pub-3574808366120506~6600818234
+         home ad unit ca-app-pub-3574808366120506/1754493694 (must be a Native unit) -->
+    <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
+    <string name="admob_home_ad_unit_id" translatable="false">ca-app-pub-3940256099942544/2247696110</string>
     <string name="label_ad_badge">AD</string>
     <string name="label_ad_loading">Loading sponsored content…</string>
     <string name="label_ad_unavailable">Sponsored space ready</string>

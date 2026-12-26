@@ -22,8 +22,8 @@ class ExampleRobolectricTest {
     @Test
     fun `admob ids match configured strings`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        assertEquals("ca-app-pub-3574808366120506~6600818234", context.getString(R.string.admob_app_id))
-        assertEquals("ca-app-pub-3574808366120506/1754493694", context.getString(R.string.admob_home_ad_unit_id))
+        assertEquals("ca-app-pub-3940256099942544~3347511713", context.getString(R.string.admob_app_id))
+        assertEquals("ca-app-pub-3940256099942544/2247696110", context.getString(R.string.admob_home_ad_unit_id))
     }
 
     @Test
