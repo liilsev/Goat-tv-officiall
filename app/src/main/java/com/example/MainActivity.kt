@@ -303,7 +303,9 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
         while (showsWebPage) {
             delay(1500L)
             // Nothing to repaint while the app is in the background.
-            if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            // Copying pixels back from a playing video makes it stutter.
+            val videoRunning = sampled != null && viewModel.playback.value?.playing == true
+            if (!videoRunning && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
                 webView?.let { view -> samplePageColors(view)?.let { sampled = it } }
             }
         }

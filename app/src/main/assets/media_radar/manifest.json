@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Goat Media Radar",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "Detects accessible HTML5 video, audio, HLS/DASH streams, network media requests, and subtitle tracks for Goat Browser.",
   "browser_specific_settings": {
     "gecko": {

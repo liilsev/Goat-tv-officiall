@@ -159,9 +159,24 @@ class PlaybackService : Service() {
         private var current: Playback? = null
         var onCommand: ((MediaCommand, Long) -> Unit)? = null
 
+        private var shownAt = 0L
+
+        /** True when the notification, which moves its own seek bar, already shows this. */
+        private fun alreadyShown(old: Playback, new: Playback): Boolean {
+            if (old.tabId != new.tabId || old.playing != new.playing || old.info != new.info) return false
+            if (old.position.durationMs != new.position.durationMs || old.position.speed != new.position.speed) return false
+            val elapsed = android.os.SystemClock.elapsedRealtime() - shownAt
+            val expected = old.position.positionMs + if (old.playing) (elapsed * old.position.speed).toLong() else 0L
+            return kotlin.math.abs(new.position.positionMs - expected) < 2_000L
+        }
+
         fun show(context: Context, playback: Playback) {
-            current = playback
             val running = instance
+            // Players report their position several times a second.
+            val previous = current
+            if (running != null && previous != null && alreadyShown(previous, playback)) return
+            shownAt = android.os.SystemClock.elapsedRealtime()
+            current = playback
             if (running != null) {
                 running.render()
             } else {

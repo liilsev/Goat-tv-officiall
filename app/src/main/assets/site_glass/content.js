@@ -318,7 +318,11 @@
         if (node.nodeType === 1 && added.size < 200 && !node.matches(SKIP)) added.add(node);
       }
     }
-    if (!pending && (added.size || changed.size)) pending = setTimeout(scanChanges, 1200);
+    if (!pending && (added.size || changed.size)) {
+      // Player controls change the page constantly; restyling can wait while a video runs.
+      const playing = Array.from(document.querySelectorAll('video')).some((v) => !v.paused && !v.ended);
+      pending = setTimeout(scanChanges, playing ? 6000 : 1200);
+    }
   }
 
   function remove() {

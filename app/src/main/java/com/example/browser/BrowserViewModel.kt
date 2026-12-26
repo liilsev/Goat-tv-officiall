@@ -1343,6 +1343,10 @@ class BrowserViewModel(
             }
         }
 
+        // Players request the same links again and again: only new ones redraw the screen.
+        val known = _uiState.value.detectedMedia.associate { it.url to it.sizeBytes }
+        ready.removeAll { known[it.url] == it.sizeBytes }
+
         if (ready.isNotEmpty()) {
             _uiState.update { state ->
                 val merged = (ready + state.detectedMedia).distinctBy { it.url }.take(120)

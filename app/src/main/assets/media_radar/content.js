@@ -839,14 +839,27 @@
     scheduleInlineSync();
   }
 
+  const videoPlaying = () => Array.from(document.querySelectorAll('video'))
+    .some((video) => !video.paused && !video.ended);
+
+  // A scan reads the whole page on the same thread that feeds the video.
+  let queuedScan = null;
+  function scanSoon() {
+    if (queuedScan) return;
+    queuedScan = setTimeout(() => {
+      queuedScan = null;
+      scan();
+    }, videoPlaying() ? 10000 : 2000);
+  }
+
   document.addEventListener('play', (ev) => {
     if (useAppVideoPlayer && !dismissedForPage && ev.target && ev.target.tagName === 'VIDEO') {
       scheduleInlineSync();
     }
-    scan();
+    scanSoon();
   }, true);
-  document.addEventListener('loadedmetadata', () => { scan(); scheduleInlineSync(); }, true);
-  document.addEventListener('canplay', () => { scan(); scheduleInlineSync(); }, true);
+  document.addEventListener('loadedmetadata', () => { scanSoon(); scheduleInlineSync(); }, true);
+  document.addEventListener('canplay', () => { scanSoon(); scheduleInlineSync(); }, true);
   document.addEventListener('encrypted', () => scheduleInlineSync(), true);
   document.addEventListener('yt-navigate-finish', () => {
     seenUrls.clear();
@@ -907,20 +920,12 @@
   }
   setInterval(() => {
     if (document.hidden) return;
-    scan();
+    scanSoon();
     if (useAppVideoPlayer && !dismissedForPage) scheduleInlineSync();
   }, 8000);
   try {
-    // A scan reads the whole page, and busy pages change many times a second:
-    // collect the changes and scan at most once every two seconds.
-    let changeScan = null;
-    const obs = new MutationObserver(() => {
-      if (changeScan) return;
-      changeScan = setTimeout(() => {
-        changeScan = null;
-        scan();
-      }, 2000);
-    });
+    // Busy pages, video players above all, change many times a second.
+    const obs = new MutationObserver(scanSoon);
     obs.observe(document.documentElement, { childList: true, subtree: true });
   } catch (_) {}
 })();
