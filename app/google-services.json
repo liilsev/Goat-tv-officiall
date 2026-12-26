@@ -1,0 +1,69 @@
+{
+  "project_info": {
+    "project_number": "421394883245",
+    "firebase_url": "https://push-4ee83.firebaseio.com",
+    "project_id": "push-4ee83",
+    "storage_bucket": "push-4ee83.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:421394883245:android:848c4179630fa88f",
+        "android_client_info": {
+          "package_name": "Com.taraji_store"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "421394883245-nn1psviut3os7p5bmnmtg3i0ormq958g.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC8sHo-tHsj5RiUzfldTFp3-LvKcGVuB0A"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "421394883245-nn1psviut3os7p5bmnmtg3i0ormq958g.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:421394883245:android:7951a1db8f5c56296c5c24",
+        "android_client_info": {
+          "package_name": "com.goat.browser"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "421394883245-nn1psviut3os7p5bmnmtg3i0ormq958g.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC8sHo-tHsj5RiUzfldTFp3-LvKcGVuB0A"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "421394883245-nn1psviut3os7p5bmnmtg3i0ormq958g.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
