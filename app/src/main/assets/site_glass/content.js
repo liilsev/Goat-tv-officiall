@@ -102,6 +102,16 @@
         border-radius: 18px !important;
         box-shadow: inset 0 0 0 1px ${edge}, 0 0 0 1px ${outline}, 0 6px 18px ${shadow} !important;
       }
+      [${MARK}="sheet"] {
+        background-color: rgba(${base},.84) !important;
+        backdrop-filter: blur(36px) saturate(150%) !important;
+        border-radius: 20px 20px 0 0 !important;
+        box-shadow: 0 -6px 24px ${shadow} !important;
+      }
+      [${MARK}="sheet"][data-goat-noblur] { background-color: rgba(${base},.97) !important; backdrop-filter: none !important; }
+      [${MARK}="onlight"], [${MARK}="ondark"] { backdrop-filter: blur(${style.blur}px) !important; }
+      [${MARK}="onlight"] { background-color: rgba(15,15,15,.92) !important; }
+      [${MARK}="ondark"] { background-color: rgba(255,255,255,.92) !important; }
       [data-goat-space] {
         margin: 12px 8px !important;
         width: auto !important;
@@ -153,14 +163,16 @@
     el.setAttribute(MARK, kind);
   }
 
-  const CARDS = `[${MARK}="feed"],[${MARK}="card"],[${MARK}="article"],[${MARK}="bar"],[${MARK}="blur"],[${MARK}="popup"]`;
+  const CARDS = `[${MARK}="onlight"],[${MARK}="ondark"],[${MARK}="feed"],[${MARK}="card"],[${MARK}="article"],[${MARK}="bar"],[${MARK}="blur"],[${MARK}="popup"]`;
 
   // Repeated blocks (videos, posts, results) become cards even without a box of their own.
   function markFeedItem(el) {
-    if (el.hasAttribute(MARK) || el.matches(SKIP) || el.closest('nav,header,footer,.html5-video-player')) return;
+    const sheet = el.closest(`[${MARK}="sheet"]`);
+    if (el.hasAttribute(MARK) || el.matches(SKIP) || el.closest('nav,footer,.html5-video-player')) return;
+    if (!sheet && el.closest('header')) return;
     if (el.closest(CARDS)) return;
     const box = el.getBoundingClientRect();
-    if (box.width < innerWidth * 0.4 || box.height < 90 || box.height > innerHeight * 1.2) return;
+    if (box.width < innerWidth * 0.4 || box.height < (sheet ? 60 : 90) || box.height > innerHeight * 1.2) return;
     if (!el.textContent.trim() && !el.querySelector('img,video')) return;
     const computed = getComputedStyle(el);
     const color = parse(computed.backgroundColor);
@@ -190,12 +202,66 @@
     }
   }
 
+  const SHEETS = 'dialog[open],[role="dialog"],[aria-modal="true"],ytm-engagement-panel,ytm-bottom-sheet-renderer,' +
+    'bottom-sheet-container,[class*="bottom-sheet"],[class*="engagement-panel"],[class*="drawer"]';
+
+  // Is something else painted underneath? Then the element floats over the page.
+  function coversContent(el, box) {
+    const x = box.left + box.width / 2;
+    const y = Math.min(Math.max(box.top + box.height / 2, 1), innerHeight - 1);
+    return document.elementsFromPoint(x, y).some((other) =>
+      other !== el && !el.contains(other) && !other.contains(el) &&
+      (/^(IMG|VIDEO)$/.test(other.tagName) || [...other.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())));
+  }
+
+  // Panels that slide over the page (comments, menus, drawers) must never be see-through.
+  function markSheet(el) {
+    if (el.closest(`[${MARK}="sheet"]`)) return;
+    const box = el.getBoundingClientRect();
+    if (box.width < innerWidth * 0.6 || box.height < innerHeight * 0.3 || box.top >= innerHeight) return;
+    const computed = getComputedStyle(el);
+    if (computed.visibility === 'hidden' || +computed.opacity === 0) return;
+    const named = el.matches(SHEETS);
+    const floating = computed.position === 'fixed' || computed.position === 'absolute';
+    if (!named && !(floating && surfaceTone(parse(computed.backgroundColor)) === tone && coversContent(el, box))) return;
+    // A dimming layer behind a dialog is see-through on purpose.
+    const color = parse(computed.backgroundColor);
+    if (color.a > 0 && color.a < 0.85) return;
+    el.querySelectorAll(`[${MARK}]`).forEach((child) => {
+      [MARK, 'data-goat-space', 'data-goat-pad'].forEach((name) => child.removeAttribute(name));
+    });
+    el.setAttribute(MARK, 'sheet');
+    if (holdsFixed(el)) el.setAttribute('data-goat-noblur', '');
+  }
+
+  // A clear top bar that relied on a dark page behind it would lose its white text.
+  function markBar(el) {
+    if (el.hasAttribute(MARK)) return;
+    const computed = getComputedStyle(el);
+    if (computed.position !== 'fixed' && computed.position !== 'sticky' && el.tagName !== 'HEADER' &&
+      !el.tagName.endsWith('TOPBAR-RENDERER')) return;
+    const box = el.getBoundingClientRect();
+    if (box.width < innerWidth * 0.9 || box.height < 32 || box.height > innerHeight * 0.2) return;
+    if (parse(computed.backgroundColor).a > 0.5) return;
+    const texts = [el, ...el.querySelectorAll('*')].filter((node) =>
+      [...node.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()));
+    if (!texts.length) return;
+    const light = texts.filter((node) => {
+      const c = parse(getComputedStyle(node).color);
+      return c.r + c.g + c.b > 600;
+    }).length > texts.length / 2;
+    if (light === (tone === 'light')) el.setAttribute(MARK, light ? 'onlight' : 'ondark');
+  }
+
   function scan() {
     pending = null;
     if (!document.body) return;
     // Our own colours are switched off while the page's are measured.
     const sheet = document.getElementById(STYLE_ID)?.sheet;
     if (sheet) sheet.disabled = true;
+    const everything = [...document.body.getElementsByTagName('*')].slice(0, 8000);
+    everything.forEach(markSheet);
+    everything.forEach(markBar);
     markFeeds();
     classify(document.body);
     const all = document.body.getElementsByTagName('*');
@@ -212,7 +278,7 @@
     pending = null;
     document.getElementById(STYLE_ID)?.remove();
     document.querySelectorAll(`[${MARK}]`).forEach((el) => {
-      [MARK, 'data-goat-space', 'data-goat-pad'].forEach((name) => el.removeAttribute(name));
+      [MARK, 'data-goat-space', 'data-goat-pad', 'data-goat-noblur'].forEach((name) => el.removeAttribute(name));
     });
   }
 
@@ -233,9 +299,11 @@
         // Some sites rebuild their page and drop our style.
         if (!style.isConnected) document.documentElement.appendChild(style);
         scan();
-      }, 700);
+      }, 900);
     });
-    observer.observe(document.documentElement, { childList: true, subtree: true });
+    observer.observe(document.documentElement, {
+      childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'open'],
+    });
   }
 
   browser.storage.local.get('glass').then((stored) => {
