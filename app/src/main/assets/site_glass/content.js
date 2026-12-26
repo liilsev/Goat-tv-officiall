@@ -80,7 +80,8 @@
     const tinted = (color) => config.style === 'TINTED' && !config.white
       ? `color-mix(in srgb, ${a} 14%, ${color})` : color;
     const panel = tinted(`rgba(${base},${fill})`);
-    const bar = tinted(`rgba(${base},${Math.min(fill + 0.3, 0.86)})`);
+    // Sticky bars are repainted on every scroll, so they are nearly solid instead of blurred.
+    const bar = tinted(`rgba(${base},.94)`);
     const edge = night ? 'rgba(255,255,255,.14)' : 'rgba(255,255,255,.85)';
     const outline = night ? 'rgba(255,255,255,.08)' : 'rgba(90,80,140,.18)';
     const shadow = night ? 'rgba(0,0,0,.5)' : 'rgba(40,30,90,.16)';
@@ -109,7 +110,6 @@
         box-shadow: 0 -6px 24px ${shadow} !important;
       }
       [${MARK}="sheet"][data-goat-noblur] { background-color: rgba(${base},.97) !important; backdrop-filter: none !important; }
-      [${MARK}="onlight"], [${MARK}="ondark"] { backdrop-filter: blur(${style.blur}px) !important; }
       [${MARK}="onlight"] { background-color: rgba(15,15,15,.92) !important; }
       [${MARK}="ondark"] { background-color: rgba(255,255,255,.92) !important; }
       [data-goat-space] {
@@ -122,7 +122,6 @@
       [data-goat-pad] { padding: 10px !important; box-sizing: border-box !important; }
       [${MARK}="inner"] { background-color: rgba(${base},.22) !important; }
       [${MARK}="bar"], [${MARK}="blur"] { background-color: ${bar} !important; }
-      [${MARK}="blur"] { backdrop-filter: blur(${style.blur}px) saturate(160%) !important; }
       [${MARK}="popup"] { background-color: rgba(${base},.94) !important; }`;
   }
 

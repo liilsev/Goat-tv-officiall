@@ -1,6 +1,13 @@
 package com.example.ui.components
 
 import android.app.Activity
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.rounded.Tune
+import com.example.ui.designsystem.LiquidGlassCard
+import com.example.ui.designsystem.LiquidGlassChip
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
@@ -29,15 +36,11 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,7 +75,6 @@ import com.example.media.StreamHeaderMode
 import com.example.media.StreamPreviewHelper
 import com.example.ui.designsystem.LiquidGlassIconButton
 import com.example.ui.designsystem.LocalGlassPalette
-import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
@@ -143,12 +145,8 @@ fun InlineAppVideoPlayer(
     var isFullscreen by remember(state.url) { mutableStateOf(false) }
     var aspectMode by remember(state.url) { mutableStateOf("Fit") }
     var orientationMode by remember(state.url) { mutableStateOf("Auto") }
-    var showAspectMenu by remember { mutableStateOf(false) }
-    var showSpeedMenu by remember { mutableStateOf(false) }
-    var showOrientationMenu by remember { mutableStateOf(false) }
+    var showSettings by remember(state.url) { mutableStateOf(false) }
     var playbackSpeed by remember(state.url) { mutableStateOf(1f) }
-    var durationMs by remember(state.url) { mutableStateOf(0L) }
-    var positionMs by remember(state.url) { mutableStateOf(0L) }
 
     val playerCacheKey = "${state.url}|${if (preferSoftwareDecoder) "software" else "default"}"
     val exoPlayer = remember(context.applicationContext, playerCacheKey) {
@@ -261,16 +259,55 @@ fun InlineAppVideoPlayer(
         }
     }
 
-    LaunchedEffect(exoPlayer) {
-        while (true) {
-            positionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
-            durationMs = exoPlayer.duration.takeIf { it > 0L } ?: 0L
-            delay(500L)
-        }
-    }
-
     val widthDp = with(density) { widthPx.toDp() }
     val heightDp = with(density) { heightPx.toDp() }
+
+    @Composable
+    fun RowScope.PlayerTopBar() {
+        LiquidGlassIconButton(
+            icon = Icons.Rounded.Close,
+            contentDescription = if (isFullscreen) "Close full screen" else "Switch back to site player",
+            onClick = {
+                if (isFullscreen) toggleFullscreen(false)
+                else { InlinePlayerSession.stop(); onRestoreSitePlayer() }
+            },
+            iconSize = 18.dp
+        )
+        Text(
+            state.title,
+            color = palette.textPrimary,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        LiquidGlassIconButton(
+            icon = if (isMuted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
+            contentDescription = if (isMuted) "Unmute" else "Mute",
+            onClick = { isMuted = !isMuted; exoPlayer.volume = if (isMuted) 0f else 1f },
+            iconSize = 18.dp
+        )
+        LiquidGlassIconButton(
+            icon = Icons.Rounded.Download,
+            contentDescription = "Download video",
+            onClick = { onDownload(state.url, state.title, state.category, state.formatLabel, state.pageUrl) },
+            iconSize = 18.dp
+        )
+        LiquidGlassIconButton(
+            icon = Icons.AutoMirrored.Rounded.Send,
+            contentDescription = "Send to Telegram",
+            onClick = { onSendToTelegram(state.url, state.title, state.formatLabel, state.pageUrl) },
+            iconSize = 17.dp
+        )
+        LiquidGlassIconButton(
+            icon = Icons.Rounded.Tune,
+            contentDescription = "Player settings",
+            onClick = { showSettings = !showSettings },
+            active = showSettings,
+            isPrivate = isPrivate,
+            iconSize = 18.dp
+        )
+    }
 
     @Composable
     fun PlayerSurface(modifier: Modifier) {
@@ -279,7 +316,7 @@ fun InlineAppVideoPlayer(
                 factory = { ctx ->
                     inflateTexturePlayerView(ctx).apply {
                         player = exoPlayer
-                        useController = errorText == null
+                        useController = false
                         resizeMode = when (aspectMode) {
                             "Fill" -> AspectRatioFrameLayout.RESIZE_MODE_FILL
                             "Zoom" -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
@@ -289,7 +326,7 @@ fun InlineAppVideoPlayer(
                 },
                 update = { view ->
                     if (view.player !== exoPlayer) view.player = exoPlayer
-                    view.useController = errorText == null
+                    view.useController = false
                     view.resizeMode = when (aspectMode) {
                         "Fill" -> AspectRatioFrameLayout.RESIZE_MODE_FILL
                         "Zoom" -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
@@ -320,107 +357,58 @@ fun InlineAppVideoPlayer(
                 }
             }
 
-            Row(
-                modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
-                    .background(Color.Black.copy(alpha = 0.62f))
-                    .padding(horizontal = 5.dp, vertical = 3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                if (!isFullscreen) {
-                    Text(
-                        if (preferSoftwareDecoder) "GOAT PLAYER • SW" else state.title,
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).padding(start = 7.dp)
-                    )
-                }
-                Row(
-                    modifier = if (isFullscreen) Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()) else Modifier,
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.End
+            if (errorText == null) {
+                GlassPlayerControls(
+                    player = exoPlayer,
+                    isPrivate = isPrivate,
+                    isBuffering = isBuffering,
+                    keepVisible = showSettings,
+                    modifier = if (isFullscreen) Modifier.safeDrawingPadding() else Modifier,
+                    topBar = { PlayerTopBar() },
+                    bottomActions = {
+                        LiquidGlassIconButton(
+                            icon = if (isFullscreen) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
+                            contentDescription = if (isFullscreen) "Exit full screen" else "Enter full screen",
+                            onClick = { toggleFullscreen(!isFullscreen) },
+                            iconSize = 20.dp
+                        )
+                    }
+                )
+            } else {
+                // Without controls there must still be a way back to the page's own player.
+                LiquidGlassCard(
+                    modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(6.dp),
+                    cornerRadius = 18.dp,
+                    isPrivate = isPrivate,
+                    contentPadding = PaddingValues(horizontal = 2.dp)
                 ) {
-                    Box {
-                        TextButton(onClick = { showAspectMenu = true }) { Text(aspectMode, color = Color.White, maxLines = 1) }
-                        DropdownMenu(expanded = showAspectMenu, onDismissRequest = { showAspectMenu = false }) {
-                            listOf("Fit", "Fill", "Zoom").forEach { mode ->
-                                DropdownMenuItem(text = { Text(mode) }, onClick = { aspectMode = mode; showAspectMenu = false })
-                            }
-                        }
-                    }
-                    Box {
-                        TextButton(onClick = { showSpeedMenu = true }) { Text("${playbackSpeed}×", color = Color.White) }
-                        DropdownMenu(expanded = showSpeedMenu, onDismissRequest = { showSpeedMenu = false }) {
-                            listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f).forEach { speed ->
-                                DropdownMenuItem(text = { Text("${speed}×") }, onClick = { playbackSpeed = speed; exoPlayer.setPlaybackSpeed(speed); showSpeedMenu = false })
-                            }
-                        }
-                    }
-                    Box {
-                        TextButton(onClick = { showOrientationMenu = true }) { Text(if (isFullscreen) orientationMode else "Rotate", color = Color.White) }
-                        DropdownMenu(expanded = showOrientationMenu, onDismissRequest = { showOrientationMenu = false }) {
-                            listOf("Auto", "Landscape", "Portrait").forEach { mode ->
-                                DropdownMenuItem(text = { Text(mode) }, onClick = { applyOrientation(mode); showOrientationMenu = false })
-                            }
-                        }
-                    }
-                    LiquidGlassIconButton(
-                        icon = if (isMuted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
-                        contentDescription = if (isMuted) "Unmute" else "Mute",
-                        onClick = { isMuted = !isMuted; exoPlayer.volume = if (isMuted) 0f else 1f },
-                        iconSize = 16.dp,
-                        showSurface = false
-                    )
-                    LiquidGlassIconButton(
-                        icon = Icons.Rounded.Download,
-                        contentDescription = "Download video",
-                        onClick = { onDownload(state.url, state.title, state.category, state.formatLabel, state.pageUrl) },
-                        iconSize = 16.dp,
-                        showSurface = false
-                    )
-                    LiquidGlassIconButton(
-                        icon = Icons.AutoMirrored.Rounded.Send,
-                        contentDescription = "Send to Telegram",
-                        onClick = { onSendToTelegram(state.url, state.title, state.formatLabel, state.pageUrl) },
-                        iconSize = 15.dp,
-                        showSurface = false
-                    )
-                    LiquidGlassIconButton(
-                        icon = if (isFullscreen) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
-                        contentDescription = if (isFullscreen) "Exit full screen" else "Enter full screen",
-                        onClick = { toggleFullscreen(!isFullscreen) },
-                        iconSize = 17.dp,
-                        showSurface = false
-                    )
-                    if (isFullscreen) {
-                        LiquidGlassIconButton(
-                            icon = Icons.Rounded.Close,
-                            contentDescription = "Close player",
-                            onClick = { toggleFullscreen(false) },
-                            iconSize = 16.dp,
-                            showSurface = false
-                        )
-                    } else {
-                        LiquidGlassIconButton(
-                            icon = Icons.Rounded.Close,
-                            contentDescription = "Switch back to site player",
-                            onClick = { InlinePlayerSession.stop(); onRestoreSitePlayer() },
-                            iconSize = 16.dp,
-                            showSurface = false
-                        )
-                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { PlayerTopBar() }
                 }
             }
 
-            if (durationMs > 0L) {
-                Text(
-                    text = "${formatPlayerTime(positionMs)} / ${formatPlayerTime(durationMs)}",
-                    color = Color.White.copy(alpha = 0.9f),
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp)
-                )
+            if (showSettings) {
+                LiquidGlassCard(
+                    modifier = Modifier.align(Alignment.Center).padding(horizontal = 10.dp),
+                    cornerRadius = 20.dp,
+                    elevated = true,
+                    isPrivate = isPrivate,
+                    contentPadding = PaddingValues(10.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        SettingRow("Speed", listOf(0.5f, 1f, 1.25f, 1.5f, 2f), playbackSpeed, { "${it}×" }, isPrivate) {
+                            playbackSpeed = it; exoPlayer.setPlaybackSpeed(it); showSettings = false
+                        }
+                        SettingRow("Picture", listOf("Fit", "Fill", "Zoom"), aspectMode, { it }, isPrivate) {
+                            aspectMode = it; showSettings = false
+                        }
+                        SettingRow("Rotate", listOf("Auto", "Landscape", "Portrait"), orientationMode, { it }, isPrivate) {
+                            applyOrientation(it); showSettings = false
+                        }
+                    }
+                }
             }
         }
     }
@@ -455,11 +443,23 @@ private fun Context.findActivity(): Activity? {
     return current as? Activity
 }
 
-private fun formatPlayerTime(ms: Long): String {
-    val totalSeconds = (ms / 1000L).coerceAtLeast(0L)
-    val hours = totalSeconds / 3600L
-    val minutes = (totalSeconds % 3600L) / 60L
-    val seconds = totalSeconds % 60L
-    return if (hours > 0) "%d:%02d:%02d".format(hours, minutes, seconds)
-    else "%d:%02d".format(minutes, seconds)
+@Composable
+private fun <T> SettingRow(
+    title: String,
+    options: List<T>,
+    selected: T,
+    label: (T) -> String,
+    isPrivate: Boolean,
+    onPick: (T) -> Unit,
+) {
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Text(title, color = LocalGlassPalette.current.textSecondary, style = MaterialTheme.typography.labelSmall)
+        options.forEach { option ->
+            LiquidGlassChip(label = label(option), selected = option == selected, onClick = { onPick(option) }, isPrivate = isPrivate)
+        }
+    }
 }

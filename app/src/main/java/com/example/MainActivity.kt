@@ -301,7 +301,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
         // The page resizes when the bar hides or returns; its new area is black until repainted.
         if (sampled != null) delay(1800L)
         while (showsWebPage) {
-            delay(400L)
+            delay(1500L)
             // Nothing to repaint while the app is in the background.
             if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
                 webView?.let { view -> samplePageColors(view)?.let { sampled = it } }
@@ -577,7 +577,9 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         Modifier
                     }
                 )
-                .glassSource(pageGlass)
+                // Only the home screen is blurred behind the bar: doing it to a web page
+                // re-blurs the whole screen on every frame and makes scrolling lag.
+                .then(if (showsWebPage) Modifier else Modifier.glassSource(pageGlass))
         ) {
             if (activeTab.isHomePage || !state.engineReady) {
                 LiquidGlassBackdrop(

@@ -53,6 +53,8 @@ android {
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("debugConfig")
+      // A debuggable app runs Compose unoptimized, which makes the whole interface lag.
+      isDebuggable = false
     }
   }
   compileOptions {

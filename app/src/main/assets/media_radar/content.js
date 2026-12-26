@@ -906,9 +906,10 @@
     scheduleBurstScans();
   }
   setInterval(() => {
+    if (document.hidden) return;
     scan();
     if (useAppVideoPlayer && !dismissedForPage) scheduleInlineSync();
-  }, 4000);
+  }, 8000);
   try {
     // A scan reads the whole page, and busy pages change many times a second:
     // collect the changes and scan at most once every two seconds.

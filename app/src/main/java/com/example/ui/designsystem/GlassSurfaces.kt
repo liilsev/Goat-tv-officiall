@@ -237,16 +237,8 @@ fun LiquidGlassBackdrop(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val palette = LocalGlassPalette.current
-    val infiniteTransition = rememberInfiniteTransition(label = "liquid_orbs")
-    val drift by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 11000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "orb_drift"
-    )
+    // Still on purpose: moving glows forced the blur to be redrawn on every frame.
+    val drift = 0.5f
     val orbAccent = if (isPrivate) palette.privateGlow else palette.accentGlow
     val wallpaperRes = if (palette.isDark) R.drawable.img_glass_bg_dark else R.drawable.img_glass_bg_light
 

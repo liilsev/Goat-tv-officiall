@@ -402,14 +402,14 @@ fun StreamPlayerDialog(
                         factory = { ctx ->
                             inflateTexturePlayerView(ctx).apply {
                                 player = exoPlayer
-                                useController = linkStatus != LinkCheckStatus.ERROR
+                                useController = false
                             }
                         },
                         update = { view ->
                             if (view.player !== exoPlayer) {
                                 view.player = exoPlayer
                             }
-                            view.useController = linkStatus != LinkCheckStatus.ERROR
+                            view.useController = false
                         },
                         modifier = Modifier.fillMaxSize()
                     )
@@ -420,6 +420,10 @@ fun StreamPlayerDialog(
                             strokeWidth = 3.dp,
                             modifier = Modifier.size(34.dp)
                         )
+                    }
+
+                    if (linkStatus != LinkCheckStatus.ERROR) {
+                        GlassPlayerControls(player = exoPlayer, isPrivate = isPrivate, isBuffering = isBuffering)
                     }
 
                     if (linkStatus == LinkCheckStatus.ERROR && errorMessage != null) {
