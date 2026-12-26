@@ -46,6 +46,8 @@ class GeckoBrowserEngine(
     private val webManifests = ConcurrentHashMap<String, JSONObject>()
     private val lastBackState = ConcurrentHashMap<String, Boolean>()
     private val lastForwardState = ConcurrentHashMap<String, Boolean>()
+    // Gecko's own per-site "tracking protection" permission for the page in each tab.
+    private val blockingPermissions = ConcurrentHashMap<String, GeckoSession.PermissionDelegate.ContentPermission>()
     private val installedExtensions = ConcurrentHashMap<String, WebExtension>()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val extensionThread = HandlerThread("GoatExtensionManager").apply { start() }
@@ -688,6 +690,10 @@ class GeckoBrowserEngine(
                 hasUserGesture: Boolean
             ) {
                 if (url.isNullOrBlank()) return
+                val blocking = perms.firstOrNull {
+                    it.permission == GeckoSession.PermissionDelegate.PERMISSION_TRACKING
+                }
+                if (blocking != null) blockingPermissions[tabId] = blocking else blockingPermissions.remove(tabId)
                 val redirected = SearchEngineBlocker.redirectIfBlocked(url)
                 if (redirected != null) {
                     tabUrls[tabId] = redirected
@@ -1163,6 +1169,24 @@ class GeckoBrowserEngine(
         session.settings.viewportMode = if (enabled) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP
         else GeckoSessionSettings.VIEWPORT_MODE_MOBILE
         session.reload()
+    }
+
+    override fun siteBlockingOn(tabId: String): Boolean =
+        blockingPermissions[tabId]?.value != GeckoSession.PermissionDelegate.ContentPermission.VALUE_ALLOW
+
+    override fun toggleSiteBlocking(tabId: String): Boolean? {
+        val permission = blockingPermissions[tabId] ?: return null
+        val session = sessions[tabId] ?: return null
+        val on = !siteBlockingOn(tabId)
+        runtime?.storageController?.setPermission(
+            permission,
+            if (on) GeckoSession.PermissionDelegate.ContentPermission.VALUE_DENY
+            else GeckoSession.PermissionDelegate.ContentPermission.VALUE_ALLOW
+        )
+        // The reload reports the saved value back through onLocationChange.
+        blockingPermissions.remove(tabId)
+        session.reload()
+        return on
     }
 
     override fun setTrackingProtection(tabId: String, enabled: Boolean) {

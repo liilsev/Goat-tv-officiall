@@ -132,6 +132,8 @@ fun BrowserMenuSheet(
     onDismiss: () -> Unit,
     onAddShortcut: () -> Unit = {},
     onInstallApp: () -> Unit = {},
+    siteBlocking: Boolean? = null,
+    onToggleSiteBlocking: () -> Unit = {},
 ) {
     LiquidGlassSheetContainer(isPrivate = activeTab.isPrivate) {
         Column(
@@ -193,6 +195,15 @@ fun BrowserMenuSheet(
                             activeTab.isPrivate,
                             trailingBadge = if (activeTab.desktopMode) "ON" else "OFF"
                         )
+                        if (siteBlocking != null) {
+                            MenuRowItem(
+                                Icons.Rounded.Shield,
+                                "Block ads on this site",
+                                onToggleSiteBlocking,
+                                activeTab.isPrivate,
+                                trailingBadge = if (siteBlocking) "ON" else "OFF"
+                            )
+                        }
                         MenuRowItem(Icons.Rounded.FindInPage, stringResource(R.string.action_find_in_page), onFindInPage, activeTab.isPrivate)
                         MenuRowItem(Icons.Rounded.ContentCopy, stringResource(R.string.action_copy_url), onCopyUrl, activeTab.isPrivate)
                         MenuRowItem(Icons.Rounded.AddToHomeScreen, "Add shortcut to home screen", onAddShortcut, activeTab.isPrivate)

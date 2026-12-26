@@ -423,6 +423,19 @@ class BrowserViewModel(
         }
     }
 
+    fun siteBlockingOn(): Boolean = _uiState.value.activeTab?.let { engine.siteBlockingOn(it.id) } ?: true
+
+    fun toggleSiteBlocking() {
+        val active = _uiState.value.activeTab ?: return
+        showToast(
+            when (engine.toggleSiteBlocking(active.id)) {
+                true -> "Ad blocking on for this site"
+                false -> "Ad blocking off for this site"
+                null -> "Reload the page and try again"
+            }
+        )
+    }
+
     fun toggleDesktopMode() {
         val active = _uiState.value.activeTab ?: return
         val next = !active.desktopMode

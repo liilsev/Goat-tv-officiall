@@ -76,6 +76,8 @@ interface BrowserEngine {
     fun stop(tabId: String)
     fun setDesktopMode(tabId: String, enabled: Boolean)
     fun setTrackingProtection(tabId: String, enabled: Boolean)
+    fun siteBlockingOn(tabId: String): Boolean = true
+    fun toggleSiteBlocking(tabId: String): Boolean? = null
     fun setBlockThirdPartyCookies(enabled: Boolean)
     fun setJavaScriptEnabled(enabled: Boolean)
     fun setMediaRadarEnabled(enabled: Boolean)

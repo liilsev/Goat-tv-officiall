@@ -838,6 +838,8 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         onNewPrivateTab = { viewModel.openNewTab(isPrivate = true) },
                         onToggleBookmark = { viewModel.toggleCurrentBookmark(); viewModel.setOverlay(BrowserOverlay.NONE) },
                         onToggleDesktopMode = { viewModel.toggleDesktopMode(); viewModel.setOverlay(BrowserOverlay.NONE) },
+                        siteBlocking = if (state.trackingProtectionEnabled) viewModel.siteBlockingOn() else null,
+                        onToggleSiteBlocking = { viewModel.toggleSiteBlocking(); viewModel.setOverlay(BrowserOverlay.NONE) },
                         onFindInPage = { viewModel.setFindInPageActive(true) },
                         onCopyUrl = { copyTextToClipboard(context, activeTab.url); viewModel.showToast("Link copied"); viewModel.setOverlay(BrowserOverlay.NONE) },
                         onShareUrl = { shareUrl(context, activeTab.title, activeTab.url); viewModel.setOverlay(BrowserOverlay.NONE) },
