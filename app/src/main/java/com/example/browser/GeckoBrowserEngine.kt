@@ -220,6 +220,7 @@ class GeckoBrowserEngine(
                 formatLabel = json.optString("formatLabel").ifBlank { MediaFormatHelper.inferFormat(url) },
                 pageUrl = json.optString("pageUrl"),
                 category = category,
+                isAd = json.optBoolean("isAd", false),
                 leftRatio = json.optDouble("leftRatio", 0.0).toFloat(),
                 topRatio = json.optDouble("topRatio", 0.0).toFloat(),
                 widthRatio = json.optDouble("widthRatio", 1.0).toFloat(),
@@ -1219,6 +1220,12 @@ class GeckoBrowserEngine(
         }
         if (!enabled) {
             postMain { listener.onInlinePlayerClosed() }
+        }
+    }
+
+    override fun skipSiteAd() {
+        runCatching {
+            mediaRadarPort?.postMessage(JSONObject().put("type", "SKIP_AD"))
         }
     }
 

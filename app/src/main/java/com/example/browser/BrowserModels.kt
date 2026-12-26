@@ -226,6 +226,7 @@ data class InlinePlayerState(
     val formatLabel: String,
     val pageUrl: String = "",
     val category: MediaCategory = MediaCategory.VIDEO,
+    val isAd: Boolean = false,
     val leftRatio: Float = 0f,
     val topRatio: Float = 0f,
     val widthRatio: Float = 1f,

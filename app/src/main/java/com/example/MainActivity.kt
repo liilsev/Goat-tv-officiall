@@ -694,7 +694,8 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                             onSendToTelegram = { url, title, fmt, pageUrl ->
                                 requestTelegramShare(url, title, fmt, pageUrl)
                             },
-                            onRestoreSitePlayer = viewModel::restoreSiteVideoPlayer
+                            onRestoreSitePlayer = viewModel::restoreSiteVideoPlayer,
+                            onSkipAd = viewModel::skipSiteAd
                         )
                     }
                 }

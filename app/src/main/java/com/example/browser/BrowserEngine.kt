@@ -82,6 +82,7 @@ interface BrowserEngine {
     fun setJavaScriptEnabled(enabled: Boolean)
     fun setMediaRadarEnabled(enabled: Boolean)
     fun setUseAppVideoPlayer(enabled: Boolean) {}
+    fun skipSiteAd() {}
     fun restoreSiteVideoPlayer() {}
     fun rescanMedia() {}
     fun refreshExtensions() {}

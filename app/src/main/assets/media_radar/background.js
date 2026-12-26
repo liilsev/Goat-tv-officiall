@@ -265,6 +265,8 @@
           sentCache.clear();
           broadcastToTabs({ type: "RESCAN" });
           emitDiagnostic(`Ext v1.4 • Port active (${hitCount} hits)`);
+        } else if (msg.type === "SKIP_AD" || msg.type === "RESTORE_SITE_PLAYER") {
+          broadcastToTabs({ type: msg.type });
         } else if (msg.type === "SET_APP_PLAYER") {
           useAppVideoPlayer = Boolean(msg.enabled);
           broadcastToTabs({ type: "SET_APP_PLAYER", enabled: useAppVideoPlayer });

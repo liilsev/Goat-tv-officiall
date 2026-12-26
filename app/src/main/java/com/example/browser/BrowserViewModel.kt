@@ -1208,6 +1208,10 @@ class BrowserViewModel(
             showToast(if (enabled) "App Video Player enabled for websites" else "Using website video players")
         }
     }
+    fun skipSiteAd() {
+        engine.skipSiteAd()
+    }
+
     fun restoreSiteVideoPlayer() {
         engine.restoreSiteVideoPlayer()
         _uiState.update { it.copy(inlinePlayer = null) }

@@ -55,6 +55,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -134,6 +135,7 @@ fun InlineAppVideoPlayer(
     onSendToTelegram: (url: String, title: String, formatLabel: String, pageUrl: String) -> Unit,
     onRestoreSitePlayer: () -> Unit,
     pageMedia: List<DetectedMediaItem> = emptyList(),
+    onSkipAd: () -> Unit = {},
 ) {
     if (containerSize.width <= 0 || containerSize.height <= 0) return
 
@@ -215,6 +217,9 @@ fun InlineAppVideoPlayer(
         }
     }
 
+    val isAd by rememberUpdatedState(state.isAd)
+    val skipAd by rememberUpdatedState(onSkipAd)
+
     var tracks by remember(exoPlayer) { mutableStateOf(exoPlayer.currentTracks) }
     DisposableEffect(exoPlayer, lifecycleOwner) {
         var resumeAfterLifecycle = false
@@ -231,7 +236,11 @@ fun InlineAppVideoPlayer(
                         isBuffering = false
                         errorText = null
                     }
-                    Player.STATE_ENDED, Player.STATE_IDLE -> isBuffering = false
+                    Player.STATE_ENDED, Player.STATE_IDLE -> {
+                        isBuffering = false
+                        // The page's copy of the ad is paused, so tell it the ad is over.
+                        if (playbackState == Player.STATE_ENDED && isAd) skipAd()
+                    }
                 }
             }
 
@@ -419,6 +428,23 @@ fun InlineAppVideoPlayer(
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { PlayerTopBar() }
                 }
+            }
+
+            if (state.isAd && !showSettings) {
+                LiquidGlassChip(
+                    label = "Skip ad ▶▶",
+                    selected = true,
+                    onClick = {
+                        if (isFullscreen) toggleFullscreen(false)
+                        skipAd()
+                    },
+                    isPrivate = isPrivate,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .then(if (isFullscreen) Modifier.safeDrawingPadding() else Modifier)
+                        .padding(end = 8.dp)
+                        .testTag("skip_ad_button")
+                )
             }
 
             if (showSettings) {

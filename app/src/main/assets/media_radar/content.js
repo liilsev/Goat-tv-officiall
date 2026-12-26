@@ -492,25 +492,80 @@
     }
   }
 
+  // A site's own ad in its main player. Short videos only, so a film is never treated as one.
+  const AD_PLAYING_SELECTOR = '[class*="ad-playing"],[class*="ad-showing"],[class*="ads-playing"],[class*="preroll"],' +
+    '[class*="pre-roll"],[class*="vast-"],[class*="video-ad"],[class*="ad-roll"],[class*="adroll"],' +
+    '[class*="vjs-ad"],[class*="jw-flag-ads"]';
+  let skippedAdUrl = '';
+
+  function findSkipButton(video) {
+    let box = video.parentElement;
+    for (let depth = 0; box && box !== document.body && depth < 4; depth++, box = box.parentElement) {
+      for (const el of box.querySelectorAll('button,a,div,span')) {
+        const name = (el.getAttribute('class') || '') + ' ' + (el.id || '');
+        const text = (el.textContent || '').trim();
+        if (/skip[-_]?ad|ad[-_]?skip|vast[-_]?skip|videoads?[-_]?skip/i.test(name) ||
+          (text.length < 30 && /^skip\s*(this\s*)?(ad|video)\b/i.test(text))) return el;
+      }
+    }
+    return null;
+  }
+
+  function adMedia(video) {
+    const url = video.currentSrc || video.getAttribute('src') || '';
+    if (!/^https?:/i.test(url)) return null;
+    const length = video.duration;
+    if (!Number.isFinite(length) || length <= 3 || length > 120) return null;
+    if (video.getBoundingClientRect().width < window.innerWidth * 0.6) return null;
+    let adHost = false;
+    try {
+      const host = new URL(url).hostname;
+      adHost = AD_DOMAIN_RE.test(host) || /^(ads?|adserver|vast|preroll)\d*\./i.test(host);
+    } catch (_) {}
+    if (!adHost && !video.closest(AD_PLAYING_SELECTOR) && !findSkipButton(video)) return null;
+    return { url: url, category: STREAM_RE.test(url) ? 'STREAM' : 'VIDEO', isAd: true };
+  }
+
+  // Ends the ad on the page too, so the site goes on to its real video.
+  function skipSiteAd() {
+    const video = replacedVideoEl;
+    if (!video) return;
+    skippedAdUrl = video.currentSrc || video.getAttribute('src') || '';
+    const button = findSkipButton(video);
+    restoreSiteVideo();
+    try {
+      video.muted = true;
+      if (button) button.click();
+      else if (Number.isFinite(video.duration)) video.currentTime = Math.max(0, video.duration - 0.1);
+      const playing = video.play();
+      if (playing && typeof playing.catch === 'function') playing.catch(() => {});
+    } catch (_) {}
+    setTimeout(scheduleInlineSync, 1500);
+  }
+
   function findBestPlayerVideo() {
     // Keep tracking the video already owned by the app player even after it scrolls
     // outside the viewport. This is what lets the player dock instead of disappearing.
-    if (replacedVideoEl && replacedVideoEl.isConnected && !isJunkVideoElement(replacedVideoEl)) {
+    if (replacedVideoEl && replacedVideoEl.isConnected &&
+      (adMedia(replacedVideoEl) || !isJunkVideoElement(replacedVideoEl))) {
       const rect = replacedVideoEl.getBoundingClientRect();
-      const media = getDirectPlayableUrl(replacedVideoEl);
+      const media = adMedia(replacedVideoEl) || getDirectPlayableUrl(replacedVideoEl);
       if (media) return { video: replacedVideoEl, rect: rect, media: media };
     }
     const videos = Array.from(document.querySelectorAll('video'));
     let best = null;
     let bestArea = 0;
     for (const v of videos) {
-      if (isJunkVideoElement(v)) continue;
+      // The ad just skipped is left to the site until its video changes.
+      if (skippedAdUrl && (v.currentSrc || v.getAttribute('src')) === skippedAdUrl) continue;
+      const ad = adMedia(v);
+      if (!ad && isJunkVideoElement(v)) continue;
       const rect = v.getBoundingClientRect();
       // Include compact and portrait players; the previous 180x110 gate
       // skipped many mobile layouts and embedded players.
       if (rect.width < 120 || rect.height < 80) continue;
       if (rect.bottom <= 20 || rect.top >= window.innerHeight - 20) continue;
-      const media = getDirectPlayableUrl(v);
+      const media = ad || getDirectPlayableUrl(v);
       if (!media) continue;
       const area = rect.width * rect.height;
       if (area > bestArea) {
@@ -564,6 +619,7 @@
     const payload = {
       type: 'INLINE_PLAYER_SYNC',
       active: true,
+      isAd: Boolean(media.isAd),
       url: media.url,
       title: title,
       category: media.category,
@@ -577,6 +633,7 @@
 
     const key = [
       payload.url,
+      payload.isAd,
       Math.round(payload.leftRatio * 500),
       Math.round(payload.topRatio * 500),
       Math.round(payload.widthRatio * 500),
@@ -980,6 +1037,8 @@
         } else {
           scheduleInlineSync();
         }
+      } else if (msg.type === 'SKIP_AD') {
+        skipSiteAd();
       } else if (msg.type === 'RESTORE_SITE_PLAYER') {
         dismissedForPage = true;
         restoreSiteVideo();
