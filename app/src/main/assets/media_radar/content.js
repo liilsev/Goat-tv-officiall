@@ -12,7 +12,7 @@
   const AUDIO_RE = /\.(mp3|m4a|aac|ogg|wav|flac)(\?|#|$)/i;
   const STREAM_RE = /\.(m3u8|mpd)(\?|#|$)/i;
   const SUB_RE = /\.(vtt|srt|ass|ssa|ttml)(\?|#|$)/i;
-  const INLINE_URL_RE = /(?:https?:)?\/\/[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?::\d+)?\/[^\s"'<>\\()]+?\.(?:mp4|webm|m4v|mov|mp3|m4a|aac|ogg|wav|flac|m3u8|mpd|vtt|srt|ass|ssa|ttml)(?:\?[^\s"'<>\\()]*)?/gi;
+  const INLINE_URL_RE = /(?:https?:)?\/\/[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?::\d+)?\/[^\s"'<>\\()]+?\.(?:mp4|webm|m4v|mov|mp3|m4a|aac|ogg|wav|flac|m3u8|mpd|vtt|srt|ass|ssa|ttml)(?![A-Za-z0-9_\/.-])(?:\?[^\s"'<>\\()]*)?/gi;
   const AD_DOMAIN_RE = /(?:^|\.)(doubleclick\.net|googlesyndication\.com|googleadservices\.com|google-analytics\.com|googletagmanager\.com|imasdk\.googleapis\.com|adservice\.google\.com|adsrvr\.org|adnxs(?:-simple)?\.com|advertising\.com|adform\.net|adroll\.com|pubmatic\.com|rubiconproject\.com|openx\.net|casalemedia\.com|criteo\.(?:com|net)|taboola\.com|outbrain\.com|mgid\.com|revcontent\.com|teads\.tv|spotxchange\.com|spotx\.tv|springserve\.com|tremorhub\.com|connatix\.com|aniview\.com|primis\.tech|exoclick\.com|exosrv\.com|trafficjunky\.net|trafficfactory\.biz|juicyads\.com|popads\.net|popcash\.net|propellerads\.com|vungle\.com|applovin\.com|adcolony\.com|tapjoy\.com|chartboost\.com|mopub\.com|inmobi\.com|ironsrc\.com|bidswitch\.net|smartadserver\.com|amazon-adsystem\.com|moatads\.com|adsafeprotected\.com|doubleverify\.com|innovid\.com|flashtalking\.com|serving-sys\.com|eyeblaster\.net|freewheel\.tv|fwmrm\.net|yieldmo\.com|33across\.com|gumgum\.com|kargo\.com|media\.net|sharethrough\.com|vidazoo\.com|playwire\.com|bidgear\.com|clickadu\.com|adsterra\.com|hilltopads\.com|a-ads\.com|2mdn\.net|adtechus\.com|admob\.com|realsrv\.com|magsrv\.com|adsco\.re|adspyglass\.com|scorecardresearch\.com|quantserve\.com|omtrdc\.net|demdex\.net|krxd\.net|adobedtm\.com|yandexadexchange\.net|ads\.yahoo\.com|ads\.twitter\.com|ads-api\.twitter\.com|an\.facebook\.com|tr\.facebook\.com|analytics\.tiktok\.com|hotjar\.com)$/i;
   const AD_SUBDOMAIN_RE = /^(ads|adserver|adservice|pagead|vast|vpaid|pixel|beacon|telemetry|analytics|tracking)\./i;
   const AD_PATH_RE = /\/(?:ads|ad|adserver|adsystem|advert|advertisement|advertisements|preroll|pre-roll|midroll|mid-roll|postroll|post-roll|vast|vpaid|ima|instream|outstream|bumper|creative|creatives|doubleclick|pagead|gampad|syndication|ad_break|adbreak|video-ad|videoad|ad-assets|beacon|telemetry|tracking|previews?|hover-previews?|storyboards?|sprites?)(?:\/|$|\?)/i;
@@ -614,7 +614,61 @@
     }
   }
 
+  // Players keep their list of qualities in the page, long before any of them is played.
+  const HEIGHTS = [144, 240, 360, 480, 720, 1080, 1440, 2160];
+  function pageQualities() {
+    const found = new Map();
+    const add = (height, raw) => {
+      const url = toAbsUrl(raw);
+      if (!HEIGHTS.includes(height) || !url || !/^https?:/i.test(url) || found.has(height)) return;
+      const category = STREAM_RE.test(url) ? 'STREAM' : (VIDEO_RE.test(url) ? 'VIDEO' : null);
+      if (category) found.set(height, { url, category });
+    };
+    document.querySelectorAll('video source[src]').forEach((source) => {
+      const text = source.getAttribute('size') || source.getAttribute('res') ||
+        source.getAttribute('label') || source.getAttribute('data-quality') || '';
+      add(parseInt(text, 10), source.getAttribute('src'));
+    });
+    for (const script of document.querySelectorAll('script')) {
+      let text = script.textContent || '';
+      if (text.length > 1500000 || !/quality|label/.test(text)) continue;
+      text = text.replace(/\\\//g, '/').replace(/\\u0026/g, '&')
+        // Objects nested inside an entry would cut it in two.
+        .replace(/:\s*\{[^{}]*\}/g, ':0');
+      for (const entry of text.match(/\{[^{}]{10,3000}\}/g) || []) {
+        const quality = /["']?(?:quality|label|res)["']?\s*:\s*["']?(\d{3,4})[pP]?["']?\s*[,}]/.exec(entry);
+        const link = /["']?(?:videoUrl|src|file|url)["']?\s*:\s*["']((?:https?:)?\/\/[^"']+)["']/.exec(entry);
+        if (quality && link) add(Number(quality[1]), link[1]);
+      }
+    }
+    // One entry is not a quality list.
+    if (found.size < 2) return [];
+    return [...found].map(([height, item]) => ({
+      url: item.url,
+      title: document.title || location.hostname,
+      category: item.category,
+      contentType: '',
+      sizeBytes: -1,
+      resolution: height + 'p',
+      durationSec: 0,
+      thumbnailUrl: '',
+      isDrm: false,
+      language: '',
+      label: height + 'p quality'
+    }));
+  }
+
+  let sentQualities = '';
+  function sendPageQualities() {
+    const items = pageQualities();
+    const key = location.href + items.map((item) => item.url).join(' ');
+    if (!items.length || key === sentQualities) return;
+    sentQualities = key;
+    sendItems(items);
+  }
+
   function scan() {
+    try { sendPageQualities(); } catch (_) {}
     handlePossibleSpaNavigation();
     const batch = [];
     const pushItem = (item) => {

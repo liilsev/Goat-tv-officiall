@@ -1344,8 +1344,12 @@ class BrowserViewModel(
         }
 
         // Players request the same links again and again: only new ones redraw the screen.
-        val known = _uiState.value.detectedMedia.associate { it.url to it.sizeBytes }
-        ready.removeAll { known[it.url] == it.sizeBytes }
+        val known = _uiState.value.detectedMedia.associateBy { it.url }
+        ready.removeAll { item ->
+            val old = known[item.url] ?: return@removeAll false
+            // A link seen playing may arrive again with its quality name.
+            old.sizeBytes == item.sizeBytes && (item.resolution.isBlank() || old.resolution == item.resolution)
+        }
 
         if (ready.isNotEmpty()) {
             _uiState.update { state ->

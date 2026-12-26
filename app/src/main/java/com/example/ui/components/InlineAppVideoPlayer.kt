@@ -49,6 +49,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -151,6 +152,7 @@ fun InlineAppVideoPlayer(
     var isMuted by remember { mutableStateOf(false) }
     var pickedUrl by remember(state.url) { mutableStateOf<String?>(null) }
     val playUrl = pickedUrl ?: state.url
+    var resumeAt by remember(state.url) { mutableStateOf(0L) }
     var preferSoftwareDecoder by remember(state.url) { mutableStateOf(false) }
     var autoFallbackUsed by remember(state.url) { mutableStateOf(false) }
     var isBuffering by remember(playUrl, preferSoftwareDecoder) { mutableStateOf(true) }
@@ -203,6 +205,14 @@ fun InlineAppVideoPlayer(
         isFullscreen = enabled
         if (enabled) applyOrientation(orientationMode)
         else activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
+
+    // Another quality is another link: carry on from the same moment.
+    LaunchedEffect(exoPlayer) {
+        if (resumeAt > 0L) {
+            exoPlayer.seekTo(resumeAt)
+            resumeAt = 0L
+        }
     }
 
     var tracks by remember(exoPlayer) { mutableStateOf(exoPlayer.currentTracks) }
@@ -412,7 +422,7 @@ fun InlineAppVideoPlayer(
             }
 
             if (showSettings) {
-                val qualities = videoQualities(tracks, playUrl, pageMedia)
+                val qualities = videoQualities(tracks, playUrl, pageMedia, state.pageUrl)
                 val override = exoPlayer.trackSelectionParameters.overrides.values
                     .firstOrNull { it.type == C.TRACK_TYPE_VIDEO }
                 Column(
@@ -461,7 +471,10 @@ fun InlineAppVideoPlayer(
                                 picked.group != null -> exoPlayer.trackSelectionParameters = parameters
                                     .setOverrideForType(TrackSelectionOverride(picked.group, picked.track))
                                     .build()
-                                picked.url != null -> pickedUrl = picked.url
+                                picked.url != null -> {
+                                    resumeAt = exoPlayer.currentPosition
+                                    pickedUrl = picked.url
+                                }
                                 else -> exoPlayer.trackSelectionParameters = parameters.build()
                             }
                             showSettings = false
@@ -558,7 +571,16 @@ private fun videoFamily(url: String): String? {
 }
 
 @OptIn(UnstableApi::class)
-private fun videoQualities(tracks: Tracks, playUrl: String, pageMedia: List<DetectedMediaItem>): List<VideoQuality> {
+private fun videoQualities(
+    tracks: Tracks,
+    playUrl: String,
+    pageMedia: List<DetectedMediaItem>,
+    pageUrl: String,
+): List<VideoQuality> {
+    // The list the page's own player offers.
+    val listed = pageMedia
+        .filter { it.pageUrl == pageUrl && it.trackLabel.endsWith(" quality") }
+        .mapNotNull { item -> item.resolution.removeSuffix("p").toIntOrNull()?.let { VideoQuality(it, url = item.url) } }
     val inStream = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }.flatMap { group ->
         (0 until group.length).filter { group.isTrackSupported(it) }.mapNotNull { index ->
             val height = group.getTrackFormat(index).height
@@ -570,5 +592,5 @@ private fun videoQualities(tracks: Tracks, playUrl: String, pageMedia: List<Dete
         .filter { videoFamily(it.url) == family }
         .mapNotNull { item -> qualityInUrl(item.url)?.let { VideoQuality(it, url = item.url) } }
     // Tracks come first: switching them does not reload the video.
-    return (inStream + otherLinks).distinctBy { it.height }.sortedByDescending { it.height }
+    return (inStream + listed + otherLinks).distinctBy { it.height }.sortedByDescending { it.height }
 }

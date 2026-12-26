@@ -122,7 +122,14 @@
       [data-goat-pad] { padding: 10px !important; box-sizing: border-box !important; }
       [${MARK}="inner"] { background-color: rgba(${base},.22) !important; }
       [${MARK}="bar"], [${MARK}="blur"] { background-color: ${bar} !important; }
-      [${MARK}="popup"] { background-color: rgba(${base},.94) !important; }`;
+      [${MARK}="popup"] { background-color: rgba(${base},.94) !important; }
+      [${MARK}="float"] {
+        background-color: rgba(${base},.9) !important;
+        backdrop-filter: blur(32px) saturate(140%) !important;
+        border-radius: 18px !important;
+        box-shadow: 0 6px 24px ${shadow} !important;
+      }
+      [${MARK}="float"][data-goat-noblur] { background-color: rgba(${base},.97) !important; backdrop-filter: none !important; }`;
   }
 
   // Blur would trap fixed children inside the element, so those keep a plain fill.
@@ -164,7 +171,7 @@
     el.setAttribute(MARK, kind);
   }
 
-  const CARDS = `[${MARK}="onlight"],[${MARK}="ondark"],[${MARK}="feed"],[${MARK}="card"],[${MARK}="article"],[${MARK}="bar"],[${MARK}="blur"],[${MARK}="popup"]`;
+  const CARDS = `[${MARK}="onlight"],[${MARK}="ondark"],[${MARK}="feed"],[${MARK}="card"],[${MARK}="article"],[${MARK}="bar"],[${MARK}="blur"],[${MARK}="popup"],[${MARK}="float"]`;
 
   // Repeated blocks (videos, posts, results) become cards even without a box of their own.
   function markFeedItem(el) {
@@ -235,6 +242,38 @@
     if (holdsFixed(el)) el.setAttribute('data-goat-noblur', '');
   }
 
+  const NOTICES = '[class*="cookie" i],[id*="cookie" i],[class*="consent" i],[id*="consent" i],[class*="gdpr" i]';
+
+  function isFixed(el) {
+    for (let node = el; node && node !== document.body; node = node.parentElement) {
+      if (getComputedStyle(node).position === 'fixed') return true;
+    }
+    return false;
+  }
+
+  // Cookie notices and other boxes floating over the page need a blurred, solid backing.
+  function markFloat(el) {
+    if (el === document.body || el.matches(SKIP) || el.closest(`[${MARK}="float"],.html5-video-player`)) return;
+    const computed = getComputedStyle(el);
+    const notice = el.matches(NOTICES);
+    if (computed.position !== 'fixed' && !(notice && isFixed(el))) return;
+    const fits = (node) => {
+      const box = node.getBoundingClientRect();
+      return box.width >= innerWidth * 0.6 && box.height >= 90 && box.height <= innerHeight * 0.85;
+    };
+    if (computed.visibility === 'hidden' || +computed.opacity === 0 || !el.textContent.trim()) return;
+    // The wrapper is often invisible: blur the box that is actually painted.
+    const panel = [el, ...el.querySelectorAll('*')].slice(0, 60)
+      .find((node) => fits(node) && (node.hasAttribute(MARK) || parse(getComputedStyle(node).backgroundColor).a > 0.2));
+    if (!panel) return;
+    panel.querySelectorAll(`[${MARK}]`).forEach((child) => {
+      [MARK, 'data-goat-space', 'data-goat-pad'].forEach((name) => child.removeAttribute(name));
+    });
+    ['data-goat-space', 'data-goat-pad'].forEach((name) => panel.removeAttribute(name));
+    panel.setAttribute(MARK, 'float');
+    if (holdsFixed(panel)) panel.setAttribute('data-goat-noblur', '');
+  }
+
   // A clear top bar that relied on a dark page behind it would lose its white text.
   function markBar(el) {
     if (el.hasAttribute(MARK)) return;
@@ -276,6 +315,7 @@
     markFeeds(parents);
     elements.forEach(classify);
     elements.forEach(markThumb);
+    elements.forEach(markFloat);
   }
 
   // The first look at the page: everything once.
@@ -300,7 +340,7 @@
         elements.add(el);
       }
     }
-    changed.forEach((el) => el.isConnected && markSheet(el));
+    changed.forEach((el) => { if (el.isConnected) { markSheet(el); markFloat(el); } });
     added.clear();
     changed.clear();
     const list = [...elements];
