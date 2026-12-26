@@ -529,7 +529,19 @@ fun SettingsSheet(
             item {
                 LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("GENERAL • APPEARANCE", style = MaterialTheme.typography.labelMedium, color = palette.accentBright)
+                        var showAppearance by rememberSaveable { mutableStateOf(false) }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showAppearance = !showAppearance }
+                                .testTag("appearance_toggle"),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("GENERAL • APPEARANCE", style = MaterialTheme.typography.labelMedium, color = palette.accentBright, modifier = Modifier.weight(1f))
+                            Text(if (showAppearance) "▲" else "▼", style = MaterialTheme.typography.labelLarge, color = palette.textSecondary)
+                        }
+                        AnimatedVisibility(visible = showAppearance) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ThemeMode.entries.forEach { mode ->
                                 LiquidGlassChip(
@@ -560,6 +572,8 @@ fun SettingsSheet(
                             CornerStyle.entries.forEach { style ->
                                 LiquidGlassChip(style.label, palette.cornerStyle == style, { onSetCornerStyle(style) }, modifier = Modifier.weight(1f))
                             }
+                        }
+                        }
                         }
                     }
                 }

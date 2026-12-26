@@ -63,6 +63,9 @@ object GoatRuntime {
         glass = JSONObject()
             .put("enabled", glassStyle != GlassStyle.SOLID)
             .put("style", glassStyle.name)
+            .put("fill", glassStyle.siteFill.toDouble())
+            .put("blur", glassStyle.siteBlur)
+            .put("tinted", glassStyle.accentMix > 0f)
             .put("accent", String.format("#%06x", colorTheme.accent.toArgb() and 0xFFFFFF))
             .put("white", colorTheme.whiteGlass)
         runCatching { glassPort?.postMessage(glass) }

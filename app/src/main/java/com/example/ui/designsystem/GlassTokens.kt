@@ -165,6 +165,36 @@ enum class ColorTheme(
     SAKURA("Sakura", Color(0xFFDB2777), Color(0xFFF472B6), Color(0xFF12060D), Color(0xFFFFFBFD), 60f, true),
     PEACH("Peach", Color(0xFFEA580C), Color(0xFFFDBA74), Color(0xFF140A04), Color(0xFFFFFDFB), 115f, true),
     CHAMPAGNE("Champagne", Color(0xFFA16207), Color(0xFFEAB308), Color(0xFF120D05), Color(0xFFFFFEF9), 135f, true),
+    COBALT("Cobalt", Color(0xFF103EC6), Color(0xFF426EF0), Color(0xFF060911), Color(0xFFF2F5FD), -37f),
+    AZURE("Azure", Color(0xFF067EE0), Color(0xFF47AAFA), Color(0xFF060C11), Color(0xFFF2F8FD), -55f),
+    TURQUOISE("Turquoise", Color(0xFF18AA9B), Color(0xFF3BE3D2), Color(0xFF061110), Color(0xFFF2FDFC), -88f),
+    AQUA("Aqua", Color(0xFF0AA9C2), Color(0xFF34DBF4), Color(0xFF060F11), Color(0xFFF2FBFD), -74f),
+    JADE("Jade", Color(0xFF209766), Color(0xFF3DD696), Color(0xFF06110C), Color(0xFFF2FCF8), -107f),
+    FOREST("Forest", Color(0xFF227733), Color(0xFF37BE52), Color(0xFF061108), Color(0xFFF3FCF5), -130f),
+    OLIVE("Olive", Color(0xFF6F8321), Color(0xFFADCC33), Color(0xFF0F1106), Color(0xFFFAFCF3), 170f),
+    CHARTREUSE("Chartreuse", Color(0xFF66AE13), Color(0xFF95E935), Color(0xFF0C1106), Color(0xFFF8FDF2), -174f),
+    AMBER("Amber", Color(0xFFDB8D06), Color(0xFFFAB742), Color(0xFF110D06), Color(0xFFFDF9F2), 136f),
+    HONEY("Honey", Color(0xFFC19915), Color(0xFFEBC547), Color(0xFF110E06), Color(0xFFFDFAF2), 144f),
+    TANGERINE("Tangerine", Color(0xFFF97306), Color(0xFFFBA660), Color(0xFF110B06), Color(0xFFFDF7F2), 125f),
+    COPPER("Copper", Color(0xFFB95827), Color(0xFFDD895F), Color(0xFF110A06), Color(0xFFFCF6F2), 118f),
+    RUST("Rust", Color(0xFFAA3518), Color(0xFFE35C3B), Color(0xFF110806), Color(0xFFFDF4F2), 110f),
+    RUBY("Ruby", Color(0xFFC11532), Color(0xFFEB4763), Color(0xFF110608), Color(0xFFFDF2F4), 88f),
+    CHERRY("Cherry", Color(0xFFF20D1C), Color(0xFFF7646E), Color(0xFF110607), Color(0xFFFDF2F3), 94f),
+    WINE("Wine", Color(0xFF93254D), Color(0xFFD04377), Color(0xFF11060A), Color(0xFFFCF3F6), 76f),
+    RASPBERRY("Raspberry", Color(0xFFC91D78), Color(0xFFE75AA5), Color(0xFF11060C), Color(0xFFFDF2F8), 66f),
+    FUCHSIA("Fuchsia", Color(0xFFE212C7), Color(0xFFF25FDE), Color(0xFF11060F), Color(0xFFFDF2FB), 46f),
+    ORCHID("Orchid", Color(0xFFBA3BCE), Color(0xFFD485E0), Color(0xFF0F0611), Color(0xFFFBF3FC), 30f),
+    GRAPE("Grape", Color(0xFF8529C2), Color(0xFFAF68DF), Color(0xFF0D0611), Color(0xFFF8F2FC), 14f),
+    VIOLET("Violet", Color(0xFF743DF5), Color(0xFFB394F9), Color(0xFF090611), Color(0xFFF5F2FD), -4f),
+    LAVENDER("Lavender", Color(0xFF6954D4), Color(0xFFA99DE7), Color(0xFF080611), Color(0xFFF4F3FC), -12f),
+    MIDNIGHT("Midnight", Color(0xFF2E3D9E), Color(0xFF5969CF), Color(0xFF060811), Color(0xFFF3F4FC), -30f),
+    GRAPHITE("Graphite", Color(0xFF596169), Color(0xFF868F98), Color(0xFF0B0B0C), Color(0xFFF7F7F8), -52f),
+    IVORY("Ivory", Color(0xFFAD871F), Color(0xFFDFB749), Color(0xFF110E06), Color(0xFFFEFDFB), 142f, true),
+    COTTON("Cotton", Color(0xFF466CB9), Color(0xFF89A1D2), Color(0xFF060A11), Color(0xFFFBFCFE), -42f, true),
+    OPAL("Opal", Color(0xFF279B97), Color(0xFF4BD2CE), Color(0xFF061110), Color(0xFFFBFEFE), -84f, true),
+    CLOUD("Cloud", Color(0xFF2280BF), Color(0xFF5AACE2), Color(0xFF060D11), Color(0xFFFBFDFE), -58f, true),
+    BLUSH("Blush", Color(0xFFDD3C67), Color(0xFFEA8AA4), Color(0xFF110609), Color(0xFFFEFBFC), 82f, true),
+    HONEYDEW("Honeydew", Color(0xFF3D962C), Color(0xFF66CD51), Color(0xFF081106), Color(0xFFFCFEFB), -152f, true),
 }
 
 fun GlassPalette.themed(theme: ColorTheme): GlassPalette {
@@ -205,12 +235,41 @@ fun GlassPalette.themed(theme: ColorTheme): GlassPalette {
 val LocalColorTheme = staticCompositionLocalOf { ColorTheme.PURPLE }
 
 /** How the glass itself looks: blur, tint and highlights. */
-enum class GlassStyle(val label: String) {
-    CLEAR("Clear"),
-    FROSTED("Frosted"),
-    TINTED("Tinted"),
-    LIQUID("Liquid"),
-    SOLID("Solid"),
+enum class GlassStyle(
+    val label: String,
+    /** Blur radius in dp; 0 keeps the theme's own. */
+    val blur: Int,
+    val fillScale: Float,
+    val fillAdd: Float,
+    val whiteDark: Float,
+    val whiteLight: Float,
+    val blackDark: Float,
+    val blackLight: Float,
+    val accentMix: Float,
+    val sheenDark: Float,
+    val sheenLight: Float,
+    val borderScale: Float,
+    /** The same style on web pages. */
+    val siteFill: Float,
+    val siteBlur: Int,
+) {
+    CLEAR("Clear", 0, 1f, 0f, 0f, 0f, 0f, 0f, 0f, 0.08f, 0.22f, 1f, 0.42f, 22),
+    FROSTED("Frosted", 48, 1f, 0.12f, 0.14f, 0.3f, 0f, 0f, 0f, 0.08f, 0.22f, 1f, 0.62f, 40),
+    TINTED("Tinted", 0, 1f, 0.1f, 0f, 0f, 0f, 0f, 0.45f, 0.08f, 0.22f, 1f, 0.5f, 24),
+    LIQUID("Liquid", 14, 0.6f, 0f, 0f, 0f, 0f, 0f, 0f, 0.22f, 0.5f, 1.8f, 0.28f, 14),
+    SOLID("Solid", 0, 1f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 1f, 1f, 0),
+    CRYSTAL("Crystal", 8, 0.4f, 0f, 0f, 0f, 0f, 0f, 0f, 0.18f, 0.45f, 1.4f, 0.2f, 8),
+    MIST("Mist", 64, 1f, 0.08f, 0.08f, 0.2f, 0f, 0f, 0f, 0.08f, 0.2f, 1f, 0.56f, 52),
+    ICE("Ice", 36, 1f, 0.06f, 0.22f, 0.45f, 0f, 0f, 0f, 0.16f, 0.35f, 1.4f, 0.52f, 30),
+    MILK("Milk", 56, 1f, 0.22f, 0.35f, 0.6f, 0f, 0f, 0f, 0.08f, 0.2f, 1f, 0.76f, 44),
+    SMOKE("Smoke", 30, 1f, 0.12f, 0f, 0f, 0.4f, 0.08f, 0f, 0.05f, 0.12f, 1f, 0.6f, 28),
+    CANDY("Candy", 24, 1f, 0.08f, 0f, 0f, 0f, 0f, 0.28f, 0.2f, 0.45f, 1.6f, 0.46f, 22),
+    NEON("Neon", 20, 0.8f, 0f, 0f, 0f, 0f, 0f, 0.12f, 0.08f, 0.2f, 2.4f, 0.34f, 18),
+    AURORA("Aurora", 40, 1f, 0.06f, 0f, 0f, 0f, 0f, 0.22f, 0.18f, 0.35f, 1.2f, 0.4f, 36),
+    VELVET("Velvet", 30, 1f, 0.2f, 0f, 0f, 0.2f, 0f, 0f, 0.03f, 0.1f, 1f, 0.7f, 26),
+    OUTLINE("Outline", 10, 0.15f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 2.2f, 0.14f, 10),
+    DEEP("Deep", 60, 1f, 0.1f, 0f, 0f, 0.3f, 0.05f, 0f, 0.1f, 0.2f, 1f, 0.66f, 48),
+    PRISM("Prism", 20, 0.7f, 0f, 0f, 0f, 0f, 0f, 0.08f, 0.3f, 0.6f, 2f, 0.32f, 20),
 }
 
 /** Corner roundness, as a fraction of the designed radius. */
@@ -221,18 +280,21 @@ enum class CornerStyle(val label: String, val scale: Float) {
 }
 
 fun GlassPalette.styled(glass: GlassStyle, corners: CornerStyle): GlassPalette {
-    val styled = when (glass) {
-        GlassStyle.FROSTED -> copy(blurRadius = 48.dp)
-        GlassStyle.LIQUID -> copy(
-            blurRadius = 14.dp,
+    var styled = if (glass.blur > 0) copy(blurRadius = glass.blur.dp) else this
+    if (glass == GlassStyle.LIQUID || glass == GlassStyle.CRYSTAL || glass == GlassStyle.PRISM) {
+        styled = styled.copy(
             specularTopLeft = Color.White,
             specularBottomRight = Color.White.copy(alpha = if (isDark) 0.6f else 1f),
         )
-        GlassStyle.SOLID -> copy(
+    }
+    if (glass == GlassStyle.NEON) {
+        styled = styled.copy(specularTopLeft = accentBright, specularBottomRight = accentBright)
+    }
+    if (glass == GlassStyle.SOLID) {
+        styled = styled.copy(
             glassFillPrimary = lerp(backgroundBase, textPrimary, 0.07f),
             glassFillElevated = lerp(backgroundBase, textPrimary, 0.11f),
         )
-        else -> this
     }
     return styled.copy(glassStyle = glass, cornerStyle = corners)
 }

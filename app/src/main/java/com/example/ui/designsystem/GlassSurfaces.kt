@@ -372,22 +372,17 @@ fun Modifier.liquidGlass(
         elevated -> palette.glassFillElevated
         else -> palette.glassFillPrimary
     }
-    val fill = when (style) {
-        GlassStyle.FROSTED -> if (nested) baseFill else
-            lerp(baseFill, Color.White, if (palette.isDark) 0.14f else 0.3f)
-                .copy(alpha = (baseFill.alpha + 0.12f).coerceAtMost(1f))
-        GlassStyle.TINTED ->
-            lerp(baseFill, palette.accent, 0.45f).copy(alpha = (baseFill.alpha + 0.10f).coerceAtMost(1f))
-        GlassStyle.LIQUID -> baseFill.copy(alpha = baseFill.alpha * 0.6f)
-        else -> baseFill
+    var fill = baseFill
+    // A surface inside another one stays faint; only the outer one takes the style's tint.
+    if (!nested) {
+        val white = if (palette.isDark) style.whiteDark else style.whiteLight
+        val black = if (palette.isDark) style.blackDark else style.blackLight
+        if (white > 0f) fill = lerp(fill, Color.White, white).copy(alpha = fill.alpha)
+        if (black > 0f) fill = lerp(fill, Color.Black, black).copy(alpha = fill.alpha)
     }
-    val sheen = Color.White.copy(
-        alpha = when (style) {
-            GlassStyle.SOLID -> 0f
-            GlassStyle.LIQUID -> if (palette.isDark) 0.22f else 0.5f
-            else -> if (palette.isDark) 0.08f else 0.22f
-        }
-    )
+    if (style.accentMix > 0f) fill = lerp(fill, palette.accent, style.accentMix).copy(alpha = fill.alpha)
+    fill = fill.copy(alpha = (fill.alpha * style.fillScale + if (nested) 0f else style.fillAdd).coerceIn(0f, 1f))
+    val sheen = Color.White.copy(alpha = if (palette.isDark) style.sheenDark else style.sheenLight)
     val topBorder = when {
         isPrivate && accented -> palette.privateAccent.copy(alpha = 0.72f)
         accented -> palette.accentBright.copy(alpha = 0.75f)
@@ -429,7 +424,7 @@ fun Modifier.liquidGlass(
             drawRect(Brush.verticalGradient(listOf(sheen, Color.Transparent), endY = size.height * 0.55f))
         }
         .border(
-            width = if (style == GlassStyle.LIQUID) borderWidth * 1.8f else borderWidth,
+            width = borderWidth * style.borderScale,
             brush = Brush.linearGradient(
                 colors = listOf(
                     topBorder,

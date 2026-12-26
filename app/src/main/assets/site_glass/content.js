@@ -72,12 +72,13 @@
   }
 
   function css() {
-    const style = STYLES[config.style] || STYLES.CLEAR;
+    const preset = STYLES[config.style] || STYLES.CLEAR;
+    const style = { fill: config.fill ?? preset.fill, blur: config.blur ?? preset.blur };
     const night = tone === 'dark';
     const a = config.accent;
     const base = night ? '18,18,24' : '255,255,255';
     const fill = config.white ? Math.min(style.fill + 0.12, 0.75) : style.fill;
-    const tinted = (color) => config.style === 'TINTED' && !config.white
+    const tinted = (color) => (config.tinted || config.style === 'TINTED') && !config.white
       ? `color-mix(in srgb, ${a} 14%, ${color})` : color;
     const panel = tinted(`rgba(${base},${fill})`);
     // Sticky bars are repainted on every scroll, so they are nearly solid instead of blurred.
@@ -125,7 +126,7 @@
       [${MARK}="popup"] { background-color: rgba(${base},.94) !important; }
       [${MARK}="float"] {
         background-color: rgba(${base},.9) !important;
-        backdrop-filter: blur(32px) saturate(140%) !important;
+        backdrop-filter: blur(${Math.max(style.blur, 28)}px) saturate(140%) !important;
         border-radius: 18px !important;
         box-shadow: 0 6px 24px ${shadow} !important;
       }
