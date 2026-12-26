@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -379,14 +381,14 @@ private fun EditingBottomSearchBar(
                     iconSize = 18.dp
                 )
             } else {
-                Text(
-                    text = searchEngine.shortBadge,
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = accent,
+                Image(
+                    painter = painterResource(id = R.drawable.goat_badge),
+                    contentDescription = searchEngine.shortBadge,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(GlassShapes.Pill))
-                        .background(palette.accentContainer)
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(Color.White)
+                        .padding(4.dp)
                 )
                 Spacer(modifier = Modifier.width(2.dp))
             }
