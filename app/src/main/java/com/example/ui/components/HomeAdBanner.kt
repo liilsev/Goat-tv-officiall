@@ -60,24 +60,27 @@ private object NewsAds {
         requestedAt = now
         error = null
 
-        var fresh = true
-        AdLoader.Builder(context.applicationContext, adUnitId)
+        // One request at a time: the batch call (loadAds) is the suspect for "Invalid template ID".
+        var received = 0
+        var loader: AdLoader? = null
+        loader = AdLoader.Builder(context.applicationContext, adUnitId)
             .forNativeAd { ad ->
-                if (fresh) {
-                    fresh = false
+                if (received == 0) {
                     ads.forEach { it.destroy() }
                     ads.clear()
                 }
+                received++
                 ads.add(ad)
+                if (received < NEWS_AD_COUNT) loader?.loadAd(AdRequest.Builder().build())
             }
             .withAdListener(object : AdListener() {
                 override fun onAdFailedToLoad(loadError: LoadAdError) {
                     Log.w("HomeNewsAds", "Native ad failed (${loadError.code}): ${loadError.message}")
-                    error = loadError.message
+                    error = "Ad error ${loadError.code}: ${loadError.message}"
                 }
             })
             .build()
-            .loadAds(AdRequest.Builder().build(), NEWS_AD_COUNT)
+        loader.loadAd(AdRequest.Builder().build())
     }
 }
 
