@@ -271,7 +271,7 @@ data class BrowserUiState(
     val engineError: String? = null,
     val toastMessage: String? = null,
     val searchEngine: SearchEngine = SearchEngine.GOAT_SEARCH,
-    val trackingProtectionEnabled: Boolean = true,
+    val trackingProtectionEnabled: Boolean = false,
     val javaScriptEnabled: Boolean = true,
     val blockThirdPartyCookies: Boolean = true,
     val showClockOnHome: Boolean = true,
