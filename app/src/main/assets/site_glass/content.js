@@ -186,8 +186,8 @@
     if (parseFloat(computed.paddingLeft) < 6) el.setAttribute('data-goat-pad', '');
   }
 
-  function markFeeds() {
-    for (const parent of [document.body, ...document.body.getElementsByTagName('*')].slice(0, 6000)) {
+  function markFeeds(parents) {
+    for (const parent of parents) {
       if (parent.children.length < 3) continue;
       const groups = new Map();
       for (const child of parent.children) {
@@ -253,22 +253,54 @@
     if (light === (tone === 'light')) el.setAttribute(MARK, light ? 'onlight' : 'ondark');
   }
 
-  function scan() {
+  function mark(elements, parents) {
+    elements.forEach(markSheet);
+    elements.forEach(markBar);
+    markFeeds(parents);
+    elements.forEach(classify);
+  }
+
+  // The first look at the page: everything once.
+  function scanPage() {
+    const all = [document.body, ...document.body.getElementsByTagName('*')].slice(0, 6000);
+    mark(all, all);
+  }
+
+  // Later only what is new or changed, so a playing video is not slowed down.
+  const added = new Set();
+  const changed = new Set();
+
+  function scanChanges() {
     pending = null;
-    if (!document.body) return;
-    // Our own colours are switched off while the page's are measured.
-    const sheet = document.getElementById(STYLE_ID)?.sheet;
-    if (sheet) sheet.disabled = true;
-    const everything = [...document.body.getElementsByTagName('*')].slice(0, 8000);
-    everything.forEach(markSheet);
-    everything.forEach(markBar);
-    markFeeds();
-    classify(document.body);
-    const all = document.body.getElementsByTagName('*');
-    for (let i = 0; i < all.length && i < 8000; i++) {
-      classify(all[i]);
+    if (document.hidden) return;
+    const elements = new Set();
+    for (const root of added) {
+      if (!root.isConnected) continue;
+      elements.add(root);
+      for (const el of root.getElementsByTagName('*')) {
+        if (elements.size >= 800) break;
+        elements.add(el);
+      }
     }
-    if (sheet) sheet.disabled = false;
+    changed.forEach((el) => el.isConnected && markSheet(el));
+    added.clear();
+    changed.clear();
+    const list = [...elements];
+    mark(list, new Set([...list, ...list.map((el) => el.parentElement).filter(Boolean)]));
+  }
+
+  function collect(records) {
+    for (const record of records) {
+      if (record.target.closest?.('.html5-video-player,video')) continue;
+      if (record.type === 'attributes') {
+        if (changed.size < 100) changed.add(record.target);
+        continue;
+      }
+      for (const node of record.addedNodes) {
+        if (node.nodeType === 1 && added.size < 200 && !node.matches(SKIP)) added.add(node);
+      }
+    }
+    if (!pending && (added.size || changed.size)) pending = setTimeout(scanChanges, 1200);
   }
 
   function remove() {
@@ -276,6 +308,8 @@
     observer = null;
     clearTimeout(pending);
     pending = null;
+    added.clear();
+    changed.clear();
     document.getElementById(STYLE_ID)?.remove();
     document.querySelectorAll(`[${MARK}]`).forEach((el) => {
       [MARK, 'data-goat-space', 'data-goat-pad', 'data-goat-noblur'].forEach((name) => el.removeAttribute(name));
@@ -288,18 +322,15 @@
     if (!document.body) return;
     // Measure the page's own colours first, then add ours.
     readPage();
-    scan();
+    scanPage();
     const style = document.createElement('style');
     style.id = STYLE_ID;
     style.textContent = css();
     (document.head || document.documentElement).appendChild(style);
-    observer = new MutationObserver(() => {
-      if (pending) return;
-      pending = setTimeout(() => {
-        // Some sites rebuild their page and drop our style.
-        if (!style.isConnected) document.documentElement.appendChild(style);
-        scan();
-      }, 900);
+    observer = new MutationObserver((records) => {
+      // Some sites rebuild their page and drop our style.
+      if (!style.isConnected) document.documentElement.appendChild(style);
+      collect(records);
     });
     observer.observe(document.documentElement, {
       childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'open'],

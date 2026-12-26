@@ -1,5 +1,6 @@
 package com.example.browser
 
+import android.os.SystemClock
 import org.mozilla.geckoview.BasicSelectionActionDelegate
 import android.content.Context
 import android.os.Handler
@@ -40,6 +41,8 @@ class GeckoBrowserEngine(
     private var appContext: Context? = null
     private val sessions = ConcurrentHashMap<String, GeckoSession>()
     private val tabUrls = ConcurrentHashMap<String, String>()
+    private val lastReload = ConcurrentHashMap<String, Long>()
+    private val lastRecovery = ConcurrentHashMap<String, Long>()
     private val webManifests = ConcurrentHashMap<String, JSONObject>()
     private val lastBackState = ConcurrentHashMap<String, Boolean>()
     private val lastForwardState = ConcurrentHashMap<String, Boolean>()
@@ -662,15 +665,6 @@ class GeckoBrowserEngine(
                 }
                 if (success && mediaRadarEnabled) {
                     rescanMedia()
-                    val finishedUrl = tabUrls[tabId].orEmpty()
-                    if (com.example.media.YouTubeMediaParser.isYouTubeUrl(finishedUrl)) {
-                        mediaScanScope.launch {
-                            val extracted = PageMediaScanner.scanUrl(finishedUrl)
-                            if (extracted.isNotEmpty()) {
-                                postMain { listener.onMediaDetected(extracted) }
-                            }
-                        }
-                    }
                 }
             }
 
@@ -801,6 +795,11 @@ class GeckoBrowserEngine(
         }
 
         session.contentDelegate = object : GeckoSession.ContentDelegate {
+            // A dead page process leaves a frozen picture that reload alone cannot fix.
+            override fun onCrash(session: GeckoSession) = recoverDeadSession(tabId)
+
+            override fun onKill(session: GeckoSession) = recoverDeadSession(tabId)
+
             override fun onWebAppManifest(session: GeckoSession, manifest: JSONObject) {
                 webManifests[tabId] = manifest
             }
@@ -1122,7 +1121,39 @@ class GeckoBrowserEngine(
 
     override fun goBack(tabId: String) { sessions[tabId]?.goBack() }
     override fun goForward(tabId: String) { sessions[tabId]?.goForward() }
-    override fun reload(tabId: String) { sessions[tabId]?.reload() }
+    override fun reload(tabId: String) {
+        val session = sessions[tabId] ?: return
+        val now = SystemClock.elapsedRealtime()
+        val askedAgain = now - (lastReload[tabId] ?: -RELOAD_AGAIN_MS) < RELOAD_AGAIN_MS
+        lastReload[tabId] = now
+        // Reload pressed twice in a row means the first one did nothing: start the tab afresh.
+        if (!session.isOpen || askedAgain) restartSession(tabId) else session.reload()
+    }
+
+    /** Called when Gecko lost the page. Only the visible tab is restarted right away. */
+    private fun recoverDeadSession(tabId: String) {
+        postMain {
+            listener.onLoadingStateChange(tabId, false)
+            if (tabId != attachedTabId) return@postMain
+            val now = SystemClock.elapsedRealtime()
+            // A page that keeps crashing is not restarted in a loop.
+            if (now - (lastRecovery[tabId] ?: -CRASH_LOOP_MS) < CRASH_LOOP_MS) return@postMain
+            lastRecovery[tabId] = now
+            restartSession(tabId)
+        }
+    }
+
+    private fun restartSession(tabId: String) {
+        val session = sessions[tabId] ?: return
+        val currentRuntime = runtime ?: return
+        val url = tabUrls[tabId].orEmpty()
+        val view = attachedView?.takeIf { attachedTabId == tabId }
+        view?.releaseSession()
+        if (session.isOpen) session.close()
+        session.open(currentRuntime)
+        view?.setSession(session)
+        if (url.startsWith("http")) session.loadUri(url)
+    }
     override fun stop(tabId: String) { sessions[tabId]?.stop() }
 
     override fun setDesktopMode(tabId: String, enabled: Boolean) {
@@ -1303,10 +1334,12 @@ class GeckoBrowserEngine(
             sessions.forEach { (id, session) -> if (id != tabId) controller.setTabActive(session, false) }
             controller.setTabActive(targetSession, true)
         }
-        if (attachedView === geckoView && attachedTabId == tabId && geckoView.session === targetSession) return
+        // A background tab whose process was killed comes back when it is shown.
+        val revive = !targetSession.isOpen
+        if (!revive && attachedView === geckoView && attachedTabId == tabId && geckoView.session === targetSession) return
         attachedView = geckoView
         attachedTabId = tabId
-        geckoView.setSession(targetSession)
+        if (revive) restartSession(tabId) else geckoView.setSession(targetSession)
         // Long-press on text: selection handles with Copy, Select all and Share.
         findActivity(geckoView.context)?.let {
             targetSession.selectionActionDelegate = BasicSelectionActionDelegate(it)
@@ -1355,6 +1388,8 @@ class GeckoBrowserEngine(
         var hostActivity: java.lang.ref.WeakReference<android.app.Activity>? = null
         private const val TAG = "GoatGeckoEngine"
         const val MEDIA_RADAR_ID = "media-radar@goatbrowser.app"
+        private const val RELOAD_AGAIN_MS = 8_000L
+        private const val CRASH_LOOP_MS = 15_000L
         const val NATIVE_APP_ID = "goat_media_radar"
     }
 }

@@ -55,6 +55,7 @@ class BrowserViewModel(
 
     private val engine: BrowserEngine = engineFactory?.invoke(this) ?: GeckoBrowserEngine(this)
     private val telegramClient = ReelRelayTelegramClient()
+    private var lastAutoScanUrl: String? = null
     private val tabsRestored = kotlinx.coroutines.CompletableDeferred<Unit>()
 
     private val _uiState = MutableStateFlow(
@@ -540,6 +541,7 @@ class BrowserViewModel(
     // ---- Media Radar & Download Manager ----
 
     fun clearDetectedMedia() {
+        lastAutoScanUrl = null
         probedVideoUrls.clear()
         _uiState.update { it.copy(detectedMedia = emptyList()) }
     }
@@ -575,6 +577,14 @@ class BrowserViewModel(
             !pageUrl.startsWith("https://", ignoreCase = true)
         ) return
         if (!manual && pageUrl.contains("goat-search.ai.studio", ignoreCase = true)) return
+        if (!manual) {
+            // The scan downloads the page again, so it only runs when the extension cannot see
+            // the video itself (YouTube, or no extension), and once per page.
+            val youtube = com.example.media.YouTubeMediaParser.isYouTubeUrl(pageUrl)
+            if (!youtube && _uiState.value.radarConnected) return
+            if (pageUrl == lastAutoScanUrl) return
+            lastAutoScanUrl = pageUrl
+        }
 
         viewModelScope.launch {
             if (manual) {
@@ -1306,6 +1316,9 @@ class BrowserViewModel(
                 when {
                     item.sizeBytes >= com.example.media.MediaJunkFilter.MIN_VIDEO_BYTES -> ready += item
                     item.sizeBytes in 1L until com.example.media.MediaJunkFilter.MIN_VIDEO_BYTES -> Unit
+                    // Signed links can be single-use: asking for the size would break the player.
+                    MediaFormatHelper.isTemporaryOrSignedUrl(item.url) &&
+                        !com.example.media.YouTubeMediaParser.isVideoPlaybackUrl(item.url) -> ready += item
                     else -> {
                         if (probedVideoUrls.add(item.url)) {
                             needSizeProbe += item
