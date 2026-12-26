@@ -13,7 +13,7 @@ android {
   compileSdk = 36
 
   defaultConfig {
-    applicationId = "com.aistudio.goatbrowser.vxkqmz"
+    applicationId = "com.goat.browser"
     minSdk = 26
     targetSdk = 36
     versionCode = 1
