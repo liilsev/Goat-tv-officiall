@@ -164,33 +164,9 @@ fun BrowserHomeScreen(
             }
         }
 
-        // AdMob-only feed slots (silenced video ads enabled globally)
-        item(key = "ad_slot_hero") {
-            HomeAdMobCard(
-                slot = HomeAdSlot.HERO_VIDEO_RECT,
-                isPrivate = isPrivate
-            )
-        }
-
-        item(key = "ad_slot_mid_banner") {
-            HomeAdMobCard(
-                slot = HomeAdSlot.INFEED_LARGE_BANNER,
-                isPrivate = isPrivate
-            )
-        }
-
-        item(key = "ad_slot_infeed_rect") {
-            HomeAdMobCard(
-                slot = HomeAdSlot.INFEED_VIDEO_RECT,
-                isPrivate = isPrivate
-            )
-        }
-
-        item(key = "ad_slot_footer") {
-            HomeAdMobCard(
-                slot = HomeAdSlot.FOOTER_BANNER,
-                isPrivate = isPrivate
-            )
+        // Sponsored cards, styled like news (AdMob native ads)
+        item(key = "news_ads") {
+            HomeNewsAds(isPrivate = isPrivate)
         }
     }
 }
