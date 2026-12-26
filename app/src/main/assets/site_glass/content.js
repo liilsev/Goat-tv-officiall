@@ -114,9 +114,11 @@
       [${MARK}="ondark"] { background-color: rgba(255,255,255,.92) !important; }
       [data-goat-space] {
         margin: 12px 8px !important;
-        width: auto !important;
+        width: calc(100% - 16px) !important;
         max-width: calc(100% - 16px) !important;
+        box-sizing: border-box !important;
       }
+      [data-goat-thumb] { border-radius: 14px !important; overflow: hidden !important; }
       [data-goat-pad] { padding: 10px !important; box-sizing: border-box !important; }
       [${MARK}="inner"] { background-color: rgba(${base},.22) !important; }
       [${MARK}="bar"], [${MARK}="blur"] { background-color: ${bar} !important; }
@@ -253,11 +255,28 @@
     if (light === (tone === 'light')) el.setAttribute(MARK, light ? 'onlight' : 'ondark');
   }
 
+  // Round a thumbnail together with the boxes that crop it to the same width.
+  function markThumb(img) {
+    if (img.tagName !== 'IMG' || img.closest('.html5-video-player')) return;
+    const card = img.closest(`[${MARK}="card"],[${MARK}="article"],[${MARK}="feed"]`);
+    if (!card) return;
+    const box = img.getBoundingClientRect();
+    if (box.width < 100 || box.height < 56) return;
+    img.setAttribute('data-goat-thumb', '');
+    for (let el = img.parentElement; el && el !== card; el = el.parentElement) {
+      const outer = el.getBoundingClientRect();
+      if (!outer.height) continue;
+      if (Math.abs(outer.width - box.width) > 6 || outer.height > box.height + 6) break;
+      el.setAttribute('data-goat-thumb', '');
+    }
+  }
+
   function mark(elements, parents) {
     elements.forEach(markSheet);
     elements.forEach(markBar);
     markFeeds(parents);
     elements.forEach(classify);
+    elements.forEach(markThumb);
   }
 
   // The first look at the page: everything once.
@@ -312,7 +331,7 @@
     changed.clear();
     document.getElementById(STYLE_ID)?.remove();
     document.querySelectorAll(`[${MARK}]`).forEach((el) => {
-      [MARK, 'data-goat-space', 'data-goat-pad', 'data-goat-noblur'].forEach((name) => el.removeAttribute(name));
+      [MARK, 'data-goat-space', 'data-goat-pad', 'data-goat-noblur', 'data-goat-thumb'].forEach((name) => el.removeAttribute(name));
     });
   }
 
@@ -336,6 +355,11 @@
       childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'open'],
     });
   }
+
+  // Thumbnails often load after the page was scanned.
+  document.addEventListener('load', (event) => {
+    if (observer) markThumb(event.target);
+  }, true);
 
   browser.storage.local.get('glass').then((stored) => {
     config = stored.glass;
