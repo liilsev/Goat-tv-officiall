@@ -50,48 +50,107 @@ object ExternalApps {
         intent.selector = null
         val fallback = intent.getStringExtra("browser_fallback_url")
             ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
-        fun openWith(target: Intent) {
-            if (!start(context, target)) fallback?.let(loadFallback)
-        }
-        val packages = context.packageManager
-        val apps = packages.queryIntentActivities(intent, PackageManager.MATCH_ALL)
-            .filter { it.activityInfo.packageName != context.packageName }
-            .distinctBy { it.activityInfo.packageName }
-            .take(MAX_APPS)
-            .map { match ->
-                val target = Intent(intent).setPackage(match.activityInfo.packageName)
-                AppChoice(match.loadLabel(packages).toString(), match.loadIcon(packages)) { openWith(target) }
+        val data = intent.data
+        // Ask who can open the link, not only the one app the page named.
+        val named = intent.`package`
+        intent.`package` = null
+        val scheme = data?.scheme?.lowercase()
+        val apps = if (data != null && (scheme == "http" || scheme == "https")) {
+            webApps(context, data)
+        } else {
+            choices(context, listOfNotNull(intent, data?.let { youtubeWebIntent(it) })) {
+                fallback?.let(loadFallback)
             }
-        // Android may hide the app from us although it can still be started.
-        return AppOpenRequest(apps.ifEmpty { listOf(AppChoice("Open in app", null) { openWith(intent) }) })
+        }
+        // Nobody else can take it: stay in the browser. Starting it anyway could
+        // send the link back to ourselves and make Android ask about that.
+        if (apps.isEmpty()) {
+            fallback?.let(loadFallback)
+            return null
+        }
+        return AppOpenRequest(apps.sortedByDescending { it.first == named }.map { it.second }.take(MAX_APPS))
     }
 
-    /** A web link that an installed app (not a browser) claims, e.g. youtube.com. Asked once per site. */
+    /** A web link that installed apps (not browsers) claim, e.g. youtube.com. Asked once per site. */
     fun webLinkRequest(context: Context, url: String): AppOpenRequest? {
         val uri = Uri.parse(url)
         val host = uri.host?.lowercase() ?: return null
         if (host in askedHosts) return null
-        val packages = context.packageManager
-        fun handlers(target: Uri, flags: Int) = packages.queryIntentActivities(
-            Intent(Intent.ACTION_VIEW, target).addCategory(Intent.CATEGORY_BROWSABLE), flags
-        )
-        val browsers = handlers(Uri.parse("https://example.invalid/"), PackageManager.MATCH_ALL)
-            .map { it.activityInfo.packageName }
-            .toSet()
-        val apps = handlers(uri, PackageManager.GET_RESOLVED_FILTER)
-            .filter {
-                val name = it.activityInfo.packageName
-                name != context.packageName && name !in browsers && (it.filter?.countDataAuthorities() ?: 0) > 0
-            }
-            .distinctBy { it.activityInfo.packageName }
-            .take(MAX_APPS)
-            .map { match ->
-                val intent = Intent(Intent.ACTION_VIEW, uri).setPackage(match.activityInfo.packageName)
-                AppChoice(match.loadLabel(packages).toString(), match.loadIcon(packages)) { start(context, intent) }
-            }
+        val apps = webApps(context, uri).map { it.second }.take(MAX_APPS)
         if (apps.isEmpty()) return null
         askedHosts.add(host)
         return AppOpenRequest(apps)
+    }
+
+    private fun view(uri: Uri) = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
+
+    /** Official and unofficial apps alike that say they handle this web address. */
+    private fun webApps(context: Context, uri: Uri): List<Pair<String, AppChoice>> {
+        val browsers = context.packageManager
+            .queryIntentActivities(view(Uri.parse("https://example.invalid/")), PackageManager.MATCH_ALL)
+            .map { it.activityInfo.packageName }
+            .toSet()
+        val targets = mutableListOf(view(uri))
+        val id = youtubeId(uri)
+        if (id != null) {
+            // Alternative YouTube apps may claim only one of these forms.
+            targets += view(Uri.parse("https://www.youtube.com/watch?v=$id"))
+            targets += view(Uri.parse("https://youtu.be/$id"))
+            targets += view(Uri.parse("vnd.youtube:$id"))
+        } else if (isYoutube(uri.host)) {
+            targets += view(Uri.parse("https://www.youtube.com/"))
+        }
+        return choices(context, targets, skip = browsers, needsHost = true) {}
+    }
+
+    private fun choices(
+        context: Context,
+        targets: List<Intent>,
+        skip: Set<String> = emptySet(),
+        needsHost: Boolean = false,
+        onFailed: () -> Unit
+    ): List<Pair<String, AppChoice>> {
+        val packages = context.packageManager
+        val ownLabel = context.applicationInfo.loadLabel(packages).toString()
+        val flags = PackageManager.MATCH_ALL or PackageManager.GET_RESOLVED_FILTER
+        val found = LinkedHashMap<String, AppChoice>()
+        for (intent in targets) {
+            val web = intent.data?.scheme?.startsWith("http") == true
+            for (match in packages.queryIntentActivities(intent, flags)) {
+                val name = match.activityInfo.packageName
+                if (name in found || name == context.packageName || name in skip) continue
+                if (needsHost && web && (match.filter?.countDataAuthorities() ?: 0) == 0) continue
+                // An older install of this browser is still "ourselves" to the user.
+                if (match.activityInfo.applicationInfo.loadLabel(packages).toString() == ownLabel) continue
+                val target = Intent(intent).setPackage(name)
+                found[name] = AppChoice(match.loadLabel(packages).toString(), match.loadIcon(packages)) {
+                    if (!start(context, target)) onFailed()
+                }
+            }
+        }
+        return found.map { it.key to it.value }
+    }
+
+    private fun isYoutube(host: String?): Boolean {
+        val name = host?.lowercase() ?: return false
+        return name == "youtu.be" || name == "youtube.com" || name.endsWith(".youtube.com")
+    }
+
+    private fun youtubeId(uri: Uri): String? {
+        if (!uri.isHierarchical || !isYoutube(uri.host)) return null
+        val id = when {
+            uri.host.equals("youtu.be", ignoreCase = true) -> uri.pathSegments.firstOrNull()
+            uri.pathSegments.firstOrNull() == "shorts" -> uri.pathSegments.getOrNull(1)
+            else -> uri.getQueryParameter("v")
+        }
+        return id?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{6,20}")) }
+    }
+
+    /** vnd.youtube:ID links, offered to apps that only handle youtube.com too. */
+    private fun youtubeWebIntent(uri: Uri): Intent? {
+        if (uri.scheme != "vnd.youtube") return null
+        val id = uri.schemeSpecificPart.trim('/').substringBefore('?')
+        return view(Uri.parse("https://www.youtube.com/watch?v=$id"))
     }
 
     private fun start(context: Context, intent: Intent): Boolean =

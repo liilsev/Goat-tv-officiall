@@ -38,6 +38,7 @@
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
 
     <!-- Lets the browser see which apps can open a link -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <queries>
         <intent>
             <action android:name="android.intent.action.VIEW" />
