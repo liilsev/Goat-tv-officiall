@@ -694,6 +694,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         state.streamPreview == null
                     ) {
                         InlineAppVideoPlayer(
+                            pageMedia = state.activePageMedia,
                             state = inlineState,
                             containerSize = browserViewportSize,
                             isPrivate = activeTab.isPrivate,

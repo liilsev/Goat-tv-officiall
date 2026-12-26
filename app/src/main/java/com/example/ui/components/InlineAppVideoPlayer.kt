@@ -1,6 +1,16 @@
 package com.example.ui.components
 
 import android.app.Activity
+import android.graphics.RenderEffect
+import android.graphics.Shader
+import android.os.Build
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.media3.common.C
+import androidx.media3.common.TrackGroup
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
+import com.example.media.DetectedMediaItem
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -122,6 +132,7 @@ fun InlineAppVideoPlayer(
     onDownload: (url: String, title: String, category: MediaCategory, formatLabel: String, pageUrl: String) -> Unit,
     onSendToTelegram: (url: String, title: String, formatLabel: String, pageUrl: String) -> Unit,
     onRestoreSitePlayer: () -> Unit,
+    pageMedia: List<DetectedMediaItem> = emptyList(),
 ) {
     if (containerSize.width <= 0 || containerSize.height <= 0) return
 
@@ -138,22 +149,24 @@ fun InlineAppVideoPlayer(
     val offsetY = (state.topRatio * containerSize.height).roundToInt().coerceIn(0, (containerSize.height - heightPx).coerceAtLeast(0))
 
     var isMuted by remember { mutableStateOf(false) }
+    var pickedUrl by remember(state.url) { mutableStateOf<String?>(null) }
+    val playUrl = pickedUrl ?: state.url
     var preferSoftwareDecoder by remember(state.url) { mutableStateOf(false) }
     var autoFallbackUsed by remember(state.url) { mutableStateOf(false) }
-    var isBuffering by remember(state.url, preferSoftwareDecoder) { mutableStateOf(true) }
-    var errorText by remember(state.url, preferSoftwareDecoder) { mutableStateOf<String?>(null) }
+    var isBuffering by remember(playUrl, preferSoftwareDecoder) { mutableStateOf(true) }
+    var errorText by remember(playUrl, preferSoftwareDecoder) { mutableStateOf<String?>(null) }
     var isFullscreen by remember(state.url) { mutableStateOf(false) }
     var aspectMode by remember(state.url) { mutableStateOf("Fit") }
     var orientationMode by remember(state.url) { mutableStateOf("Auto") }
     var showSettings by remember(state.url) { mutableStateOf(false) }
     var playbackSpeed by remember(state.url) { mutableStateOf(1f) }
 
-    val playerCacheKey = "${state.url}|${if (preferSoftwareDecoder) "software" else "default"}"
+    val playerCacheKey = "$playUrl|${if (preferSoftwareDecoder) "software" else "default"}"
     val exoPlayer = remember(context.applicationContext, playerCacheKey) {
         InlinePlayerSession.obtain(context.applicationContext, playerCacheKey) {
             buildCompatExoPlayer(
                 context = context.applicationContext,
-                url = state.url,
+                url = playUrl,
                 pageUrl = state.pageUrl,
                 formatLabel = state.formatLabel,
                 headerMode = StreamHeaderMode.FULL_BROWSER,
@@ -192,9 +205,15 @@ fun InlineAppVideoPlayer(
         else activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     }
 
+    var tracks by remember(exoPlayer) { mutableStateOf(exoPlayer.currentTracks) }
     DisposableEffect(exoPlayer, lifecycleOwner) {
         var resumeAfterLifecycle = false
+        tracks = exoPlayer.currentTracks
         val listener = object : Player.Listener {
+            override fun onTracksChanged(newTracks: Tracks) {
+                tracks = newTracks
+            }
+
             override fun onPlaybackStateChanged(playbackState: Int) {
                 when (playbackState) {
                     Player.STATE_BUFFERING -> isBuffering = true
@@ -225,7 +244,7 @@ fun InlineAppVideoPlayer(
                     httpStatusCode = findHttpStatusCode(error),
                     errorCodeName = error.errorCodeName,
                     rawMessage = rawMsg,
-                    url = state.url
+                    url = playUrl
                 )
             }
         }
@@ -290,13 +309,13 @@ fun InlineAppVideoPlayer(
         LiquidGlassIconButton(
             icon = Icons.Rounded.Download,
             contentDescription = "Download video",
-            onClick = { onDownload(state.url, state.title, state.category, state.formatLabel, state.pageUrl) },
+            onClick = { onDownload(playUrl, state.title, state.category, state.formatLabel, state.pageUrl) },
             iconSize = 18.dp
         )
         LiquidGlassIconButton(
             icon = Icons.AutoMirrored.Rounded.Send,
             contentDescription = "Send to Telegram",
-            onClick = { onSendToTelegram(state.url, state.title, state.formatLabel, state.pageUrl) },
+            onClick = { onSendToTelegram(playUrl, state.title, state.formatLabel, state.pageUrl) },
             iconSize = 17.dp
         )
         LiquidGlassIconButton(
@@ -325,6 +344,12 @@ fun InlineAppVideoPlayer(
                     }
                 },
                 update = { view ->
+                    // Blur the picture behind the settings so their words can be read.
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        view.setRenderEffect(
+                            if (showSettings) RenderEffect.createBlurEffect(60f, 60f, Shader.TileMode.CLAMP) else null
+                        )
+                    }
                     if (view.player !== exoPlayer) view.player = exoPlayer
                     view.useController = false
                     view.resizeMode = when (aspectMode) {
@@ -357,12 +382,12 @@ fun InlineAppVideoPlayer(
                 }
             }
 
-            if (errorText == null) {
+            // The settings panel replaces the controls instead of lying on top of them.
+            if (errorText == null && !showSettings) {
                 GlassPlayerControls(
                     player = exoPlayer,
                     isPrivate = isPrivate,
                     isBuffering = isBuffering,
-                    keepVisible = showSettings,
                     modifier = if (isFullscreen) Modifier.safeDrawingPadding() else Modifier,
                     topBar = { PlayerTopBar() },
                     bottomActions = {
@@ -374,7 +399,7 @@ fun InlineAppVideoPlayer(
                         )
                     }
                 )
-            } else {
+            } else if (errorText != null) {
                 // Without controls there must still be a way back to the page's own player.
                 LiquidGlassCard(
                     modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(6.dp),
@@ -387,26 +412,75 @@ fun InlineAppVideoPlayer(
             }
 
             if (showSettings) {
-                LiquidGlassCard(
-                    modifier = Modifier.align(Alignment.Center).padding(horizontal = 10.dp),
-                    cornerRadius = 20.dp,
-                    elevated = true,
-                    isPrivate = isPrivate,
-                    contentPadding = PaddingValues(10.dp)
+                val qualities = videoQualities(tracks, playUrl, pageMedia)
+                val override = exoPlayer.trackSelectionParameters.overrides.values
+                    .firstOrNull { it.type == C.TRACK_TYPE_VIDEO }
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(if (isFullscreen) Modifier.safeDrawingPadding() else Modifier)
+                        .padding(6.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(palette.backgroundBase.copy(alpha = 0.9f))
+                        .border(1.dp, palette.hairlineBorder, RoundedCornerShape(20.dp))
+                        // Taps on the panel must not reach the video underneath.
+                        .pointerInput(Unit) { detectTapGestures { } }
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 12.dp, end = 4.dp, bottom = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        SettingRow("Speed", listOf(0.5f, 1f, 1.25f, 1.5f, 2f), playbackSpeed, { "${it}×" }, isPrivate) {
-                            playbackSpeed = it; exoPlayer.setPlaybackSpeed(it); showSettings = false
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Player settings",
+                            color = palette.textPrimary,
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                            modifier = Modifier.weight(1f)
+                        )
+                        LiquidGlassIconButton(
+                            icon = Icons.Rounded.Close,
+                            contentDescription = "Close settings",
+                            onClick = { showSettings = false },
+                            iconSize = 18.dp
+                        )
+                    }
+                    val auto = VideoQuality(0)
+                    val current = when {
+                        override != null -> qualities.firstOrNull {
+                            it.group == override.mediaTrackGroup && it.track in override.trackIndices
                         }
-                        SettingRow("Picture", listOf("Fit", "Fill", "Zoom"), aspectMode, { it }, isPrivate) {
-                            aspectMode = it; showSettings = false
+                        qualities.count { it.group != null } > 1 -> auto
+                        else -> qualities.firstOrNull { it.height == exoPlayer.videoSize.height }
+                            ?: qualities.firstOrNull { it.url == playUrl }
+                    }
+                    val choices = if (qualities.count { it.group != null } > 1) listOf(auto) + qualities else qualities
+                    if (choices.isNotEmpty()) {
+                        SettingRow("Quality", choices, current ?: auto, { if (it.height == 0) "Auto" else "${it.height}p" }, isPrivate) { picked ->
+                            val parameters = exoPlayer.trackSelectionParameters.buildUpon()
+                                .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+                            when {
+                                picked.group != null -> exoPlayer.trackSelectionParameters = parameters
+                                    .setOverrideForType(TrackSelectionOverride(picked.group, picked.track))
+                                    .build()
+                                picked.url != null -> pickedUrl = picked.url
+                                else -> exoPlayer.trackSelectionParameters = parameters.build()
+                            }
+                            showSettings = false
                         }
-                        SettingRow("Rotate", listOf("Auto", "Landscape", "Portrait"), orientationMode, { it }, isPrivate) {
-                            applyOrientation(it); showSettings = false
-                        }
+                    } else {
+                        Text(
+                            "Quality: only one found for this video",
+                            color = palette.textSecondary,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                    SettingRow("Speed", listOf(0.5f, 1f, 1.25f, 1.5f, 2f), playbackSpeed, { "${it}×" }, isPrivate) {
+                        playbackSpeed = it; exoPlayer.setPlaybackSpeed(it); showSettings = false
+                    }
+                    SettingRow("Picture", listOf("Fit", "Fill", "Zoom"), aspectMode, { it }, isPrivate) {
+                        aspectMode = it; showSettings = false
+                    }
+                    SettingRow("Rotate", listOf("Auto", "Landscape", "Portrait"), orientationMode, { it }, isPrivate) {
+                        applyOrientation(it); showSettings = false
                     }
                 }
             }
@@ -462,4 +536,39 @@ private fun <T> SettingRow(
             LiquidGlassChip(label = label(option), selected = option == selected, onClick = { onPick(option) }, isPrivate = isPrivate)
         }
     }
+}
+
+/** One picture size: a track inside the playing stream, or another link to the same video. */
+private data class VideoQuality(
+    val height: Int,
+    val group: TrackGroup? = null,
+    val track: Int = 0,
+    val url: String? = null,
+)
+
+private val QUALITY_IN_URL = Regex("(?<![0-9])(2160|1440|1080|720|480|360|240|144)[pP](_[0-9]+[kK])?(?![a-zA-Z0-9])")
+
+private fun qualityInUrl(url: String): Int? =
+    QUALITY_IN_URL.find(url.substringBefore('?'))?.groupValues?.get(1)?.toInt()
+
+/** Links that differ only in their quality belong to the same video. */
+private fun videoFamily(url: String): String? {
+    val path = url.substringBefore('?').substringAfter("://").substringAfter('/')
+    return if (QUALITY_IN_URL.containsMatchIn(path)) QUALITY_IN_URL.replace(path, "*") else null
+}
+
+@OptIn(UnstableApi::class)
+private fun videoQualities(tracks: Tracks, playUrl: String, pageMedia: List<DetectedMediaItem>): List<VideoQuality> {
+    val inStream = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }.flatMap { group ->
+        (0 until group.length).filter { group.isTrackSupported(it) }.mapNotNull { index ->
+            val height = group.getTrackFormat(index).height
+            if (height > 0) VideoQuality(height, group.mediaTrackGroup, index) else null
+        }
+    }
+    val family = videoFamily(playUrl)
+    val otherLinks = if (family == null) emptyList() else pageMedia
+        .filter { videoFamily(it.url) == family }
+        .mapNotNull { item -> qualityInUrl(item.url)?.let { VideoQuality(it, url = item.url) } }
+    // Tracks come first: switching them does not reload the video.
+    return (inStream + otherLinks).distinctBy { it.height }.sortedByDescending { it.height }
 }
