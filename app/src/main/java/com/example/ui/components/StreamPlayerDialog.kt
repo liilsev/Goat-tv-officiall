@@ -86,6 +86,14 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowCompat
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.runtime.SideEffect
 import com.example.R
 import com.example.browser.StreamPreviewRequest
 import com.example.browser.UrlNormalizer
@@ -242,6 +250,76 @@ fun StreamPlayerDialog(
             if (videoResolution.isNotBlank()) append(" • $videoResolution")
         }
         LinkCheckStatus.ERROR -> if (httpCodeSeen != null) "FAILED • HTTP $httpCodeSeen" else "STREAM FAILED"
+    }
+
+    // Full screen is its own window: only the video, turned to suit it, without system bars.
+    if (isExpanded && linkStatus != LinkCheckStatus.ERROR) {
+        val activity = remember(context) {
+            generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
+                .filterIsInstance<android.app.Activity>()
+                .firstOrNull()
+        }
+        val portraitVideo = videoResolution.split('×').mapNotNull { it.toIntOrNull() }
+            .let { it.size == 2 && it[1] > it[0] }
+        DisposableEffect(portraitVideo) {
+            activity?.requestedOrientation = if (portraitVideo) {
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            } else {
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            }
+            onDispose {
+                activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
+        }
+        Dialog(
+            onDismissRequest = { isExpanded = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        ) {
+            val view = LocalView.current
+            SideEffect {
+                (view.parent as? DialogWindowProvider)?.window?.let { window ->
+                    window.setLayout(
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                    WindowCompat.getInsetsController(window, view).apply {
+                        systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                        hide(WindowInsetsCompat.Type.systemBars())
+                    }
+                }
+            }
+            Box(
+                modifier = Modifier.fillMaxSize().background(Color.Black).testTag("stream_player_fullscreen"),
+                contentAlignment = Alignment.Center
+            ) {
+                AndroidView(
+                    factory = { ctx ->
+                        inflateTexturePlayerView(ctx).apply {
+                            player = exoPlayer
+                            useController = false
+                        }
+                    },
+                    update = { playerView ->
+                        if (playerView.player !== exoPlayer) playerView.player = exoPlayer
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+                GlassPlayerControls(
+                    player = exoPlayer,
+                    isPrivate = isPrivate,
+                    isBuffering = isBuffering,
+                    bottomActions = {
+                        LiquidGlassIconButton(
+                            icon = Icons.Rounded.FullscreenExit,
+                            contentDescription = "Exit full screen",
+                            onClick = { isExpanded = false },
+                            iconSize = 20.dp
+                        )
+                    }
+                )
+            }
+        }
+        return
     }
 
     Box(

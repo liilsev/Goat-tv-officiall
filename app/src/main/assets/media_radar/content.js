@@ -616,13 +616,39 @@
 
   // Players keep their list of qualities in the page, long before any of them is played.
   const HEIGHTS = [144, 240, 360, 480, 720, 1080, 1440, 2160];
-  function pageQualities() {
+  // Some players only hold a link to the list; the list itself is fetched when needed.
+  const listCache = new Map();
+  function fetchList(url) {
+    if (!listCache.has(url)) {
+      const get = typeof content !== 'undefined' && content.fetch ? content.fetch : fetch;
+      listCache.set(url, Promise.resolve()
+        .then(() => get(url, { credentials: 'include' }))
+        .then((response) => response.text())
+        .then((text) => (text.length < 300000 ? JSON.parse(text) : []))
+        .then((list) => (Array.isArray(list) ? list : []))
+        .catch(() => []));
+    }
+    return listCache.get(url);
+  }
+
+  function isListLink(raw, entry) {
+    const url = toAbsUrl(raw);
+    if (!url || STREAM_RE.test(url) || VIDEO_RE.test(url)) return false;
+    try {
+      if (new URL(url).origin !== location.origin) return false;
+    } catch (_) { return false; }
+    return /["']remote["']\s*:\s*true/.test(entry) || /get_media|\/media\/(hls|mp4)/.test(url);
+  }
+
+  async function pageQualities() {
     const found = new Map();
+    const lists = new Set();
     const add = (height, raw) => {
       const url = toAbsUrl(raw);
-      if (!HEIGHTS.includes(height) || !url || !/^https?:/i.test(url) || found.has(height)) return;
+      if (!HEIGHTS.includes(height) || !url || !/^https?:/i.test(url)) return;
       const category = STREAM_RE.test(url) ? 'STREAM' : (VIDEO_RE.test(url) ? 'VIDEO' : null);
-      if (category) found.set(height, { url, category });
+      // A stream wins over a file of the same size.
+      if (category && (!found.has(height) || category === 'STREAM')) found.set(height, { url, category });
     };
     document.querySelectorAll('video source[src]').forEach((source) => {
       const text = source.getAttribute('size') || source.getAttribute('res') ||
@@ -631,14 +657,25 @@
     });
     for (const script of document.querySelectorAll('script')) {
       let text = script.textContent || '';
-      if (text.length > 1500000 || !/quality|label/.test(text)) continue;
-      text = text.replace(/\\\//g, '/').replace(/\\u0026/g, '&')
-        // Objects nested inside an entry would cut it in two.
-        .replace(/:\s*\{[^{}]*\}/g, ':0');
+      if (text.length > 1500000 || !/quality|label|videoUrl|\d{3,4}p/.test(text)) continue;
+      text = text.replace(/\\\//g, '/').replace(/\\u0026/g, '&');
+      // The {"720p": "link"} form.
+      for (const pair of text.matchAll(/["'](\d{3,4})p["']\s*:\s*["']((?:https?:)?\/\/[^"']+)["']/g)) {
+        add(Number(pair[1]), pair[2]);
+      }
+      // Objects nested inside an entry would cut it in two.
+      text = text.replace(/:\s*\{[^{}]*\}/g, ':0');
       for (const entry of text.match(/\{[^{}]{10,3000}\}/g) || []) {
         const quality = /["']?(?:quality|label|res)["']?\s*:\s*["']?(\d{3,4})[pP]?["']?\s*[,}]/.exec(entry);
-        const link = /["']?(?:videoUrl|src|file|url)["']?\s*:\s*["']((?:https?:)?\/\/[^"']+)["']/.exec(entry);
-        if (quality && link) add(Number(quality[1]), link[1]);
+        const link = /["']?(?:videoUrl|src|file|url)["']?\s*:\s*["']((?:https?:)?\/\/[^"']+|\/[^"']+)["']/.exec(entry);
+        if (!link) continue;
+        if (quality) add(Number(quality[1]), link[1]);
+        else if (lists.size < 4 && isListLink(link[1], entry)) lists.add(toAbsUrl(link[1]));
+      }
+    }
+    for (const list of lists) {
+      for (const item of await fetchList(list)) {
+        if (item && typeof item.videoUrl === 'string') add(parseInt(item.quality, 10), item.videoUrl);
       }
     }
     // One entry is not a quality list.
@@ -659,16 +696,17 @@
   }
 
   let sentQualities = '';
-  function sendPageQualities() {
-    const items = pageQualities();
-    const key = location.href + items.map((item) => item.url).join(' ');
-    if (!items.length || key === sentQualities) return;
+  async function sendPageQualities() {
+    const page = location.href;
+    const items = await pageQualities();
+    const key = page + items.map((item) => item.url).join(' ');
+    if (!items.length || page !== location.href || key === sentQualities) return;
     sentQualities = key;
     sendItems(items);
   }
 
   function scan() {
-    try { sendPageQualities(); } catch (_) {}
+    sendPageQualities().catch(() => {});
     handlePossibleSpaNavigation();
     const batch = [];
     const pushItem = (item) => {
