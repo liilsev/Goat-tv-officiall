@@ -1,0 +1,6 @@
+photo_*.jpg are cropped from https://github.com/elementary/wallpapers (licences in debian/copyright,
+branch deb-packaging):
+CC0: Ashim D'Silva (canyon), Canazei Granite Ridges (dolomites), Sunset by the Pier (pier).
+Unsplash License: Peter Thomas (peaks), David Emrich (dunes), Martin Adams (petals), Morskie Oko (fern),
+Nattu Adnan (shore), Aniket Deole (valley), Tj Holowaychuk (bloom), Viktor Forgacs (tower).
+Pexels License: Snow-Capped Mountain (summit).

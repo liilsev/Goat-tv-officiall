@@ -17,6 +17,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.browser.SearchEngine
@@ -33,6 +34,7 @@ data class BrowserPreferencesState(
     val colorTheme: ColorTheme = ColorTheme.SYSTEM,
     val wallpaper: Wallpaper = Wallpaper.CLASSIC,
     val wallpaperOnSites: Boolean = false,
+    val wallpaperVersion: Long = 0L,
     val wallpaperColor: Int = com.example.ui.designsystem.DEFAULT_WALLPAPER_COLOR,
     val glassStyle: GlassStyle = GlassStyle.CLEAR,
     val cornerStyle: CornerStyle = CornerStyle.ROUND,
@@ -72,6 +74,7 @@ class BrowserPreferences(private val context: Context) {
         val COLOR_THEME = stringPreferencesKey("color_theme")
         val WALLPAPER = stringPreferencesKey("wallpaper")
         val WALLPAPER_COLOR = intPreferencesKey("wallpaper_color")
+        val WALLPAPER_VERSION = longPreferencesKey("wallpaper_version")
         val WALLPAPER_ON_SITES = booleanPreferencesKey("wallpaper_on_sites")
         val GLASS_STYLE = stringPreferencesKey("glass_style")
         val CORNER_STYLE = stringPreferencesKey("corner_style")
@@ -114,6 +117,7 @@ class BrowserPreferences(private val context: Context) {
             colorTheme = ColorTheme.entries.firstOrNull { it.name == prefs[Keys.COLOR_THEME] } ?: ColorTheme.SYSTEM,
             wallpaper = Wallpaper.entries.firstOrNull { it.name == prefs[Keys.WALLPAPER] } ?: Wallpaper.CLASSIC,
             wallpaperOnSites = prefs[Keys.WALLPAPER_ON_SITES] ?: false,
+            wallpaperVersion = prefs[Keys.WALLPAPER_VERSION] ?: 0L,
             wallpaperColor = prefs[Keys.WALLPAPER_COLOR] ?: com.example.ui.designsystem.DEFAULT_WALLPAPER_COLOR,
             glassStyle = GlassStyle.entries.firstOrNull { it.name == prefs[Keys.GLASS_STYLE] } ?: GlassStyle.CLEAR,
             cornerStyle = CornerStyle.entries.firstOrNull { it.name == prefs[Keys.CORNER_STYLE] } ?: CornerStyle.ROUND,
@@ -152,6 +156,11 @@ class BrowserPreferences(private val context: Context) {
     suspend fun setWallpaperColor(color: Int) = edit {
         it[Keys.WALLPAPER_COLOR] = color
         it[Keys.WALLPAPER] = Wallpaper.COLOR.name
+        it[Keys.USE_WALLPAPER] = true
+    }
+    suspend fun setCustomWallpaper(version: Long) = edit {
+        it[Keys.WALLPAPER_VERSION] = version
+        it[Keys.WALLPAPER] = Wallpaper.CUSTOM.name
         it[Keys.USE_WALLPAPER] = true
     }
     suspend fun setWallpaperOnSites(enabled: Boolean) = edit { it[Keys.WALLPAPER_ON_SITES] = enabled }

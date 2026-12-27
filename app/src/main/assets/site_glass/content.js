@@ -98,7 +98,15 @@
       ground = dark === night ? hex : `color-mix(in srgb, ${hex} ${night ? 40 : 30}%, ${ground})`;
       picture = 'none';
     } else if (config.wallpaper) {
-      picture = `url("${browser.runtime.getURL(`walls/${config.wallpaper}_${night ? 'dark' : 'light'}.jpg`)}") center / cover no-repeat`;
+      const photo = config.wallpaper === 'custom' || config.wallpaper.startsWith('photo_');
+      const source = config.wallpaper === 'custom'
+        ? config.picture
+        : browser.runtime.getURL(`walls/${config.wallpaper}${photo ? '' : `_${night ? 'dark' : 'light'}`}.jpg`);
+      // Photos get the same veil as on the home page, so the page's text stays readable.
+      const veil = night ? 'rgba(0,0,0,.45)' : 'rgba(255,255,255,.55)';
+      if (source) {
+        picture = `${photo ? `linear-gradient(${veil}, ${veil}), ` : ''}url("${source}") center / cover no-repeat`;
+      }
     }
     const backdrop = plainBackdrop ? `
       html { background: ${ground} !important; }

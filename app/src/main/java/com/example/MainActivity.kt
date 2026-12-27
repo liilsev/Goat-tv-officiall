@@ -191,10 +191,13 @@ class MainActivity : ComponentActivity() {
 
         // Before the first theme is drawn or sent to websites.
         com.example.ui.designsystem.SystemColors.load(this)
+        val app = applicationContext
+        viewModel.customWallpaperData = { com.example.ui.designsystem.Wallpaper.customDataUrl(app) }
         viewModel.refreshTheme()
 
         setContent {
             val wallpaper by viewModel.wallpaper.collectAsStateWithLifecycle()
+            val wallpaperVersion by viewModel.wallpaperVersion.collectAsStateWithLifecycle()
             val wallpaperColor by viewModel.wallpaperColor.collectAsStateWithLifecycle()
             val showWallpaper = viewModel.uiState.collectAsStateWithLifecycle().value.useWallpaperOnHome
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
@@ -212,6 +215,7 @@ class MainActivity : ComponentActivity() {
             ) {
                 CompositionLocalProvider(
                     com.example.ui.designsystem.LocalWallpaper provides wallpaper,
+                    com.example.ui.designsystem.LocalWallpaperVersion provides wallpaperVersion,
                     com.example.ui.designsystem.LocalWallpaperColor provides androidx.compose.ui.graphics.Color(wallpaperColor)
                 ) {
                     GoatBrowserRoot(viewModel = viewModel)
@@ -1046,6 +1050,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         onSetCornerStyle = viewModel::setCornerStyle,
                         onSetWallpaper = viewModel::setWallpaper,
                         onSetWallpaperColor = viewModel::setWallpaperColor,
+                        onPickWallpaper = { viewModel.setCustomWallpaper(context, it) },
                         wallpaperOnSites = viewModel.wallpaperOnSites.collectAsStateWithLifecycle().value,
                         onSetWallpaperOnSites = viewModel::setWallpaperOnSites,
                         onSetSearchEngine = viewModel::setSearchEngine,

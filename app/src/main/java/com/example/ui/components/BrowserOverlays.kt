@@ -4,6 +4,9 @@ import com.example.ui.designsystem.Wallpaper
 import com.example.ui.designsystem.LocalWallpaper
 import com.example.ui.designsystem.rememberWallpaper
 import com.example.ui.designsystem.LocalWallpaperColor
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.material3.Slider
 import androidx.compose.foundation.layout.fillMaxSize
@@ -503,6 +506,7 @@ fun SettingsSheet(
     onSetCornerStyle: (CornerStyle) -> Unit = {},
     onSetWallpaper: (Wallpaper) -> Unit = {},
     onSetWallpaperColor: (Int) -> Unit = {},
+    onPickWallpaper: (android.net.Uri) -> Unit = {},
     wallpaperOnSites: Boolean = false,
     onSetWallpaperOnSites: (Boolean) -> Unit = {},
     onSetSearchEngine: (SearchEngine) -> Unit,
@@ -571,7 +575,7 @@ fun SettingsSheet(
                             }
                         }
                         ThemePicker(colorTheme, onSetColorTheme)
-                        WallpaperPicker(LocalWallpaper.current, onSetWallpaper, onSetWallpaperColor)
+                        WallpaperPicker(LocalWallpaper.current, onSetWallpaper, onSetWallpaperColor, onPickWallpaper)
                         LiquidGlassToggleRow(Icons.Rounded.Wallpaper, "Wallpaper on websites", "Show it behind pages with a plain background", wallpaperOnSites, onSetWallpaperOnSites)
                         Text("Glass style", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
                         GlassStyle.entries.chunked(3).forEach { row ->
@@ -926,8 +930,12 @@ private fun WallpaperPicker(
     selected: Wallpaper,
     onSelect: (Wallpaper) -> Unit,
     onColor: (Int) -> Unit,
+    onPick: (android.net.Uri) -> Unit,
 ) {
     val palette = LocalGlassPalette.current
+    val choosePicture = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) onPick(uri)
+    }
     Text("Wallpaper", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
     Row(
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -935,7 +943,16 @@ private fun WallpaperPicker(
     ) {
         Wallpaper.entries.forEach { wallpaper ->
             Column(
-                modifier = Modifier.clickable { onSelect(wallpaper) }.testTag("wallpaper_${wallpaper.id}"),
+                modifier = Modifier
+                    .clickable {
+                        // "My photo" always opens the gallery, so the picture can be changed.
+                        if (wallpaper == Wallpaper.CUSTOM) {
+                            choosePicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        } else {
+                            onSelect(wallpaper)
+                        }
+                    }
+                    .testTag("wallpaper_${wallpaper.id}"),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 val picture = rememberWallpaper(wallpaper, palette.isDark, sample = 4)
@@ -955,6 +972,8 @@ private fun WallpaperPicker(
                     }
                     if (picture != null) {
                         Image(picture, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    } else if (wallpaper == Wallpaper.CUSTOM) {
+                        Text("+", style = MaterialTheme.typography.headlineMedium, color = palette.textSecondary, modifier = Modifier.align(Alignment.Center))
                     }
                 }
                 Text(wallpaper.label, style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, maxLines = 1)

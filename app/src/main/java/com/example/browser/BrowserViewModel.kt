@@ -174,6 +174,21 @@ class BrowserViewModel(
     }
     fun setWallpaperColor(color: Int) { viewModelScope.launch { preferences.setWallpaperColor(color) } }
 
+    val wallpaperVersion: StateFlow<Long> = MutableStateFlow(0L).also { out ->
+        viewModelScope.launch { preferences.stateFlow.collect { out.value = it.wallpaperVersion } }
+    }
+
+    /** Set by the activity; reads the user's picture for websites. */
+    var customWallpaperData: () -> String = { "" }
+
+    fun setCustomWallpaper(context: android.content.Context, uri: android.net.Uri) {
+        val app = context.applicationContext
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) { Wallpaper.saveCustom(app, uri) }
+            if (saved) preferences.setCustomWallpaper(System.currentTimeMillis()) else showToast("Could not open that picture")
+        }
+    }
+
     fun setWallpaper(wallpaper: Wallpaper) {
         viewModelScope.launch {
             preferences.setWallpaper(wallpaper)
@@ -194,7 +209,8 @@ class BrowserViewModel(
         } else {
             site?.id.orEmpty()
         }
-        GoatRuntime.setTheme(prefs.themeMode, prefs.glassStyle, prefs.colorTheme, background)
+        val picture = if (site == Wallpaper.CUSTOM) customWallpaperData() else ""
+        GoatRuntime.setTheme(prefs.themeMode, prefs.glassStyle, prefs.colorTheme, background, picture)
     }
 
     val glassStyle: StateFlow<GlassStyle> = MutableStateFlow(GlassStyle.CLEAR).also { out ->

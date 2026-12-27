@@ -282,6 +282,14 @@ fun LiquidGlassBackdrop(
                 colorFilter = if (picture == null && palette.wallpaperHue != 0f) hueRotation(palette.wallpaperHue) else null,
                 modifier = imgModifier
             )
+            // Photos have no dark or light version: a veil keeps text readable on them.
+            if (chosen.isPhoto || chosen == Wallpaper.CUSTOM) {
+                Box(
+                    modifier = Modifier.fillMaxSize().background(
+                        if (palette.isDark) Color.Black.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.30f)
+                    )
+                )
+            }
         }
 
         // Dynamic ambient refraction glow layer
