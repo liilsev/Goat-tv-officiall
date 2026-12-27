@@ -29,6 +29,7 @@ import org.mozilla.geckoview.MediaSession
 import org.mozilla.geckoview.StorageController
 import org.mozilla.geckoview.WebExtension
 import org.mozilla.geckoview.WebExtensionController
+import org.mozilla.geckoview.WebRequestError
 import org.mozilla.geckoview.WebResponse
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -643,6 +644,7 @@ class GeckoBrowserEngine(
         })
         session.progressDelegate = object : GeckoSession.ProgressDelegate {
             override fun onPageStart(session: GeckoSession, url: String) {
+                if (url.startsWith(ErrorPage.PREFIX)) return
                 webManifests.remove(tabId)
                 val redirected = SearchEngineBlocker.redirectIfBlocked(url)
                 if (redirected != null) {
@@ -684,12 +686,16 @@ class GeckoBrowserEngine(
         }
 
         session.navigationDelegate = object : GeckoSession.NavigationDelegate {
+            override fun onLoadError(session: GeckoSession, uri: String?, error: WebRequestError): GeckoResult<String> =
+                GeckoResult.fromValue(ErrorPage.build(uri, error))
+
             override fun onLocationChange(
                 session: GeckoSession,
                 url: String?,
                 perms: MutableList<GeckoSession.PermissionDelegate.ContentPermission>,
                 hasUserGesture: Boolean
             ) {
+                if (url?.startsWith(ErrorPage.PREFIX) == true) return
                 if (url.isNullOrBlank()) return
                 val blocking = perms.firstOrNull {
                     it.permission == GeckoSession.PermissionDelegate.PERMISSION_TRACKING
@@ -1040,6 +1046,35 @@ class GeckoBrowserEngine(
 
         // File upload prompt delegate powered by Android system document picker (zero storage permission needed)
         session.promptDelegate = object : GeckoSession.PromptDelegate {
+            private val activity get() = hostActivity?.get()
+
+            override fun onAlertPrompt(session: GeckoSession, prompt: GeckoSession.PromptDelegate.AlertPrompt) =
+                PagePrompts.alert(activity, prompt)
+
+            override fun onButtonPrompt(session: GeckoSession, prompt: GeckoSession.PromptDelegate.ButtonPrompt) =
+                PagePrompts.confirm(activity, prompt)
+
+            override fun onTextPrompt(session: GeckoSession, prompt: GeckoSession.PromptDelegate.TextPrompt) =
+                PagePrompts.text(activity, prompt)
+
+            override fun onAuthPrompt(session: GeckoSession, prompt: GeckoSession.PromptDelegate.AuthPrompt) =
+                PagePrompts.auth(activity, prompt)
+
+            override fun onChoicePrompt(session: GeckoSession, prompt: GeckoSession.PromptDelegate.ChoicePrompt) =
+                PagePrompts.choice(activity, prompt)
+
+            override fun onColorPrompt(session: GeckoSession, prompt: GeckoSession.PromptDelegate.ColorPrompt) =
+                PagePrompts.color(activity, prompt)
+
+            override fun onDateTimePrompt(session: GeckoSession, prompt: GeckoSession.PromptDelegate.DateTimePrompt) =
+                PagePrompts.dateTime(activity, prompt)
+
+            override fun onBeforeUnloadPrompt(session: GeckoSession, prompt: GeckoSession.PromptDelegate.BeforeUnloadPrompt) =
+                PagePrompts.leavePage(activity, prompt)
+
+            override fun onRepostConfirmPrompt(session: GeckoSession, prompt: GeckoSession.PromptDelegate.RepostConfirmPrompt) =
+                PagePrompts.resubmit(activity, prompt)
+
             // navigator.share() from websites
             override fun onSharePrompt(
                 session: GeckoSession,

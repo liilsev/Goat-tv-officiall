@@ -88,6 +88,11 @@ open class LinkTabActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        com.example.browser.GeckoBrowserEngine.hostActivity = java.lang.ref.WeakReference(this)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val url = savedInstanceState?.getString(KEY_URL) ?: intent?.dataString

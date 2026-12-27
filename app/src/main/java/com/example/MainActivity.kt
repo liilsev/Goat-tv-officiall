@@ -278,6 +278,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Page dialogs attach to whichever browser window is in front.
+        com.example.browser.GeckoBrowserEngine.hostActivity = java.lang.ref.WeakReference(this)
+    }
+
     override fun onStop() {
         super.onStop()
         if (!isChangingConfigurations) accountSync.sync()
