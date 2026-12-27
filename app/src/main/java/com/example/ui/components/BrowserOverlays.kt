@@ -3,6 +3,9 @@ package com.example.ui.components
 import com.example.ui.designsystem.Wallpaper
 import com.example.ui.designsystem.LocalWallpaper
 import com.example.ui.designsystem.rememberWallpaper
+import com.example.ui.designsystem.LocalWallpaperColor
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.material3.Slider
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Image
@@ -499,6 +502,7 @@ fun SettingsSheet(
     onSetGlassStyle: (GlassStyle) -> Unit = {},
     onSetCornerStyle: (CornerStyle) -> Unit = {},
     onSetWallpaper: (Wallpaper) -> Unit = {},
+    onSetWallpaperColor: (Int) -> Unit = {},
     wallpaperOnSites: Boolean = false,
     onSetWallpaperOnSites: (Boolean) -> Unit = {},
     onSetSearchEngine: (SearchEngine) -> Unit,
@@ -567,7 +571,7 @@ fun SettingsSheet(
                             }
                         }
                         ThemePicker(colorTheme, onSetColorTheme)
-                        WallpaperPicker(LocalWallpaper.current, onSetWallpaper)
+                        WallpaperPicker(LocalWallpaper.current, onSetWallpaper, onSetWallpaperColor)
                         LiquidGlassToggleRow(Icons.Rounded.Wallpaper, "Wallpaper on websites", "Show it behind pages with a plain background", wallpaperOnSites, onSetWallpaperOnSites)
                         Text("Glass style", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
                         GlassStyle.entries.chunked(3).forEach { row ->
@@ -918,7 +922,11 @@ private fun ThemePicker(selected: ColorTheme, onSelect: (ColorTheme) -> Unit) {
 }
 
 @Composable
-private fun WallpaperPicker(selected: Wallpaper, onSelect: (Wallpaper) -> Unit) {
+private fun WallpaperPicker(
+    selected: Wallpaper,
+    onSelect: (Wallpaper) -> Unit,
+    onColor: (Int) -> Unit,
+) {
     val palette = LocalGlassPalette.current
     Text("Wallpaper", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
     Row(
@@ -942,12 +950,69 @@ private fun WallpaperPicker(selected: Wallpaper, onSelect: (Wallpaper) -> Unit) 
                             shape = shape
                         )
                 ) {
+                    if (wallpaper == Wallpaper.COLOR) {
+                        Box(Modifier.fillMaxSize().background(LocalWallpaperColor.current))
+                    }
                     if (picture != null) {
                         Image(picture, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     }
                 }
                 Text(wallpaper.label, style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, maxLines = 1)
             }
+        }
+    }
+    if (selected == Wallpaper.COLOR) ColorChooser(LocalWallpaperColor.current.toArgb(), onColor)
+}
+
+private val WALLPAPER_SWATCHES = listOf(
+    0xFF000000, 0xFF111827, 0xFF1E3A5F, 0xFF134E4A, 0xFF14532D, 0xFF3B0764, 0xFF500724, 0xFF431407,
+    0xFFFFFFFF, 0xFFF5F0E6, 0xFFE0F2FE, 0xFFDCFCE7, 0xFFF3E8FF, 0xFFFCE7F3, 0xFFFFEDD5, 0xFFE5E7EB,
+).map { it.toInt() }
+
+/** Ready-made colors, plus sliders for any other color. */
+@Composable
+private fun ColorChooser(color: Int, onColor: (Int) -> Unit) {
+    val palette = LocalGlassPalette.current
+    val start = remember(color) { FloatArray(3).also { android.graphics.Color.colorToHSV(color, it) } }
+    var hue by remember(color) { mutableStateOf(start[0]) }
+    var saturation by remember(color) { mutableStateOf(start[1]) }
+    var brightness by remember(color) { mutableStateOf(start[2]) }
+    fun mixed() = android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation, brightness))
+
+    WALLPAPER_SWATCHES.chunked(8).forEach { row ->
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            row.forEach { swatch ->
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .background(Color(swatch), CircleShape)
+                        .border(
+                            width = if (swatch == color) 3.dp else 1.dp,
+                            color = if (swatch == color) palette.accentBright else palette.hairlineBorder,
+                            shape = CircleShape
+                        )
+                        .clickable { onColor(swatch) }
+                )
+            }
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(32.dp).background(Color(mixed()), CircleShape).border(1.dp, palette.hairlineBorder, CircleShape))
+        Text("Your own color", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
+    }
+    listOf(
+        Triple("Color", hue / 360f) { value: Float -> hue = value * 360f },
+        Triple("Strength", saturation) { value: Float -> saturation = value },
+        Triple("Light", brightness) { value: Float -> brightness = value },
+    ).forEach { (label, value, change) ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = palette.textSecondary, modifier = Modifier.width(64.dp))
+            Slider(
+                value = value,
+                onValueChange = change,
+                onValueChangeFinished = { onColor(mixed()) },
+                modifier = Modifier.weight(1f).testTag("wallpaper_slider_${label.lowercase()}")
+            )
         }
     }
 }

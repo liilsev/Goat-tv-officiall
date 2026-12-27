@@ -33,6 +33,7 @@ data class BrowserPreferencesState(
     val colorTheme: ColorTheme = ColorTheme.SYSTEM,
     val wallpaper: Wallpaper = Wallpaper.CLASSIC,
     val wallpaperOnSites: Boolean = false,
+    val wallpaperColor: Int = com.example.ui.designsystem.DEFAULT_WALLPAPER_COLOR,
     val glassStyle: GlassStyle = GlassStyle.CLEAR,
     val cornerStyle: CornerStyle = CornerStyle.ROUND,
     val searchEngine: SearchEngine = SearchEngine.GOAT_SEARCH,
@@ -70,6 +71,7 @@ class BrowserPreferences(private val context: Context) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val COLOR_THEME = stringPreferencesKey("color_theme")
         val WALLPAPER = stringPreferencesKey("wallpaper")
+        val WALLPAPER_COLOR = intPreferencesKey("wallpaper_color")
         val WALLPAPER_ON_SITES = booleanPreferencesKey("wallpaper_on_sites")
         val GLASS_STYLE = stringPreferencesKey("glass_style")
         val CORNER_STYLE = stringPreferencesKey("corner_style")
@@ -112,6 +114,7 @@ class BrowserPreferences(private val context: Context) {
             colorTheme = ColorTheme.entries.firstOrNull { it.name == prefs[Keys.COLOR_THEME] } ?: ColorTheme.SYSTEM,
             wallpaper = Wallpaper.entries.firstOrNull { it.name == prefs[Keys.WALLPAPER] } ?: Wallpaper.CLASSIC,
             wallpaperOnSites = prefs[Keys.WALLPAPER_ON_SITES] ?: false,
+            wallpaperColor = prefs[Keys.WALLPAPER_COLOR] ?: com.example.ui.designsystem.DEFAULT_WALLPAPER_COLOR,
             glassStyle = GlassStyle.entries.firstOrNull { it.name == prefs[Keys.GLASS_STYLE] } ?: GlassStyle.CLEAR,
             cornerStyle = CornerStyle.entries.firstOrNull { it.name == prefs[Keys.CORNER_STYLE] } ?: CornerStyle.ROUND,
             searchEngine = engine,
@@ -146,6 +149,11 @@ class BrowserPreferences(private val context: Context) {
 
     suspend fun setColorTheme(theme: ColorTheme) = edit { it[Keys.COLOR_THEME] = theme.name }
     suspend fun setWallpaper(wallpaper: Wallpaper) = edit { it[Keys.WALLPAPER] = wallpaper.name }
+    suspend fun setWallpaperColor(color: Int) = edit {
+        it[Keys.WALLPAPER_COLOR] = color
+        it[Keys.WALLPAPER] = Wallpaper.COLOR.name
+        it[Keys.USE_WALLPAPER] = true
+    }
     suspend fun setWallpaperOnSites(enabled: Boolean) = edit { it[Keys.WALLPAPER_ON_SITES] = enabled }
     suspend fun setGlassStyle(style: GlassStyle) = edit { it[Keys.GLASS_STYLE] = style.name }
     suspend fun setCornerStyle(style: CornerStyle) = edit { it[Keys.CORNER_STYLE] = style.name }

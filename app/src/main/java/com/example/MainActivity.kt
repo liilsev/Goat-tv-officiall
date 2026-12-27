@@ -195,6 +195,8 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val wallpaper by viewModel.wallpaper.collectAsStateWithLifecycle()
+            val wallpaperColor by viewModel.wallpaperColor.collectAsStateWithLifecycle()
+            val showWallpaper = viewModel.uiState.collectAsStateWithLifecycle().value.useWallpaperOnHome
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
             val colorTheme by viewModel.colorTheme.collectAsStateWithLifecycle()
             val glassStyle by viewModel.glassStyle.collectAsStateWithLifecycle()
@@ -203,9 +205,15 @@ class MainActivity : ComponentActivity() {
                 themeMode = themeMode,
                 colorTheme = colorTheme,
                 glassStyle = glassStyle,
-                cornerStyle = cornerStyle
+                cornerStyle = cornerStyle,
+                // Text has to stay readable on the chosen color.
+                backgroundColor = androidx.compose.ui.graphics.Color(wallpaperColor)
+                    .takeIf { showWallpaper && wallpaper == com.example.ui.designsystem.Wallpaper.COLOR }
             ) {
-                CompositionLocalProvider(com.example.ui.designsystem.LocalWallpaper provides wallpaper) {
+                CompositionLocalProvider(
+                    com.example.ui.designsystem.LocalWallpaper provides wallpaper,
+                    com.example.ui.designsystem.LocalWallpaperColor provides androidx.compose.ui.graphics.Color(wallpaperColor)
+                ) {
                     GoatBrowserRoot(viewModel = viewModel)
                 }
             }
@@ -1037,6 +1045,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         onSetGlassStyle = viewModel::setGlassStyle,
                         onSetCornerStyle = viewModel::setCornerStyle,
                         onSetWallpaper = viewModel::setWallpaper,
+                        onSetWallpaperColor = viewModel::setWallpaperColor,
                         wallpaperOnSites = viewModel.wallpaperOnSites.collectAsStateWithLifecycle().value,
                         onSetWallpaperOnSites = viewModel::setWallpaperOnSites,
                         onSetSearchEngine = viewModel::setSearchEngine,

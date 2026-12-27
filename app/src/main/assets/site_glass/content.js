@@ -88,18 +88,27 @@
     const shadow = night ? 'rgba(0,0,0,.5)' : 'rgba(40,30,90,.16)';
     const strong = config.white ? '33' : (night ? '66' : '55');
     const soft = config.white ? '1f' : '33';
-    const picture = config.wallpaper
-      ? `url("${browser.runtime.getURL(`walls/${config.wallpaper}_${night ? 'dark' : 'light'}.jpg`)}") center / cover no-repeat, `
-      : '';
+    let picture = '';
+    let ground = night ? '#0b0b12' : '#f6f7fb';
+    if (config.wallpaper && config.wallpaper.startsWith('color:')) {
+      // The page keeps its own text color, so the chosen color is softened when it would hide it.
+      const hex = config.wallpaper.slice(6);
+      const [r, g, bl] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+      const dark = 0.2126 * r + 0.7152 * g + 0.0722 * bl < 110;
+      ground = dark === night ? hex : `color-mix(in srgb, ${hex} ${night ? 40 : 30}%, ${ground})`;
+      picture = 'none';
+    } else if (config.wallpaper) {
+      picture = `url("${browser.runtime.getURL(`walls/${config.wallpaper}_${night ? 'dark' : 'light'}.jpg`)}") center / cover no-repeat`;
+    }
     const backdrop = plainBackdrop ? `
-      html { background: ${night ? '#0b0b12' : '#f6f7fb'} !important; }
+      html { background: ${ground} !important; }
       html::before {
         content: ""; position: fixed; inset: 0; z-index: -2147483647; pointer-events: none;
         background:
           radial-gradient(60vmax 60vmax at 0% 0%, ${a}${strong}, transparent 70%),
           radial-gradient(55vmax 55vmax at 100% 35%, ${a}${soft}, transparent 70%),
           radial-gradient(65vmax 65vmax at 20% 100%, ${a}${strong}, transparent 70%);
-        ${picture ? `background: ${picture}${night ? '#0b0b12' : '#f6f7fb'};` : ''}
+        ${picture === 'none' ? 'background: none;' : picture ? `background: ${picture}, ${ground};` : ''}
       }` : '';
     return `${backdrop}
       [${MARK}="page"] { background-color: transparent !important; }

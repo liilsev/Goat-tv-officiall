@@ -169,6 +169,11 @@ class BrowserViewModel(
     val wallpaperOnSites: StateFlow<Boolean> = MutableStateFlow(false).also { out ->
         viewModelScope.launch { preferences.stateFlow.collect { out.value = it.wallpaperOnSites } }
     }
+    val wallpaperColor: StateFlow<Int> = MutableStateFlow(com.example.ui.designsystem.DEFAULT_WALLPAPER_COLOR).also { out ->
+        viewModelScope.launch { preferences.stateFlow.collect { out.value = it.wallpaperColor } }
+    }
+    fun setWallpaperColor(color: Int) { viewModelScope.launch { preferences.setWallpaperColor(color) } }
+
     fun setWallpaper(wallpaper: Wallpaper) {
         viewModelScope.launch {
             preferences.setWallpaper(wallpaper)
@@ -183,8 +188,13 @@ class BrowserViewModel(
     }
 
     private fun sendTheme(prefs: BrowserPreferencesState) {
-        val site = prefs.wallpaper.takeIf { prefs.wallpaperOnSites && prefs.colorTheme != ColorTheme.AMOLED }
-        GoatRuntime.setTheme(prefs.themeMode, prefs.glassStyle, prefs.colorTheme, site?.id.orEmpty())
+        val site = prefs.wallpaper.takeIf { prefs.wallpaperOnSites && (prefs.colorTheme != ColorTheme.AMOLED || it == Wallpaper.COLOR) }
+        val background = if (site == Wallpaper.COLOR) {
+            String.format("color:#%06x", prefs.wallpaperColor and 0xFFFFFF)
+        } else {
+            site?.id.orEmpty()
+        }
+        GoatRuntime.setTheme(prefs.themeMode, prefs.glassStyle, prefs.colorTheme, background)
     }
 
     val glassStyle: StateFlow<GlassStyle> = MutableStateFlow(GlassStyle.CLEAR).also { out ->

@@ -250,7 +250,11 @@ fun LiquidGlassBackdrop(
             .background(palette.backgroundBase)
     ) {
       Box(modifier = Modifier.fillMaxSize().glassSource(state)) {
-        if (useWallpaper && palette.allowWallpaper) {
+        val plainColor = useWallpaper && LocalWallpaper.current == Wallpaper.COLOR
+        if (plainColor) {
+            Box(modifier = Modifier.fillMaxSize().background(LocalWallpaperColor.current))
+        }
+        if (useWallpaper && !plainColor && palette.allowWallpaper) {
             val imgModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && blurStrength > 0.dp) {
                 Modifier
                     .fillMaxSize()
@@ -281,7 +285,7 @@ fun LiquidGlassBackdrop(
         }
 
         // Dynamic ambient refraction glow layer
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        if (!plainColor) Canvas(modifier = Modifier.fillMaxSize()) {
             val topCenter = Offset(
                 x = size.width * (0.22f + 0.16f * drift),
                 y = size.height * (0.14f + 0.05f * drift)

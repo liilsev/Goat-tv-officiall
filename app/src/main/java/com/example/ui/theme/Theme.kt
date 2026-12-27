@@ -6,6 +6,7 @@ import com.example.ui.designsystem.GlassStyle
 import com.example.ui.designsystem.themed
 import com.example.ui.designsystem.LocalColorTheme
 import com.example.ui.designsystem.ColorTheme
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -64,11 +65,14 @@ fun GoatBrowserTheme(
     colorTheme: ColorTheme = ColorTheme.SYSTEM,
     glassStyle: GlassStyle = GlassStyle.CLEAR,
     cornerStyle: CornerStyle = CornerStyle.ROUND,
+    backgroundColor: Color? = null,
     content: @Composable () -> Unit
 ) {
     com.example.ui.designsystem.SystemColors.load(androidx.compose.ui.platform.LocalContext.current)
     // White glass themes are always light.
-    val useDark = !colorTheme.whiteGlass && when (themeMode) {
+    val useDark = if (backgroundColor != null) {
+        backgroundColor.luminance() < 0.4f
+    } else !colorTheme.whiteGlass && when (themeMode) {
         ThemeMode.DARK -> true
         ThemeMode.LIGHT -> false
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
