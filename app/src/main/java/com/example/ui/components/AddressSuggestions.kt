@@ -1,6 +1,5 @@
 package com.example.ui.components
 
-import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,24 +31,11 @@ import com.example.ui.designsystem.LiquidGlassCard
 import com.example.ui.designsystem.LocalGlassPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import java.net.URL
 
 private data class Suggestion(val text: String, val url: String, val icon: ImageVector)
 
-/** Words other people search for, from DuckDuckGo's suggestion service. */
-private fun webSuggestions(query: String): List<String> = runCatching {
-    val connection = URL("https://duckduckgo.com/ac/?type=list&q=${Uri.encode(query)}").openConnection().apply {
-        connectTimeout = 3_000
-        readTimeout = 3_000
-    }
-    val words = JSONArray(connection.getInputStream().use { it.readBytes().decodeToString() }).getJSONArray(1)
-    (0 until words.length()).map { words.getString(it) }
-}.getOrDefault(emptyList())
-
-/** Matches from bookmarks, history and the web while an address is typed. */
+/** Matches from bookmarks and history while typing. Nothing is sent anywhere. */
 @Composable
 fun AddressSuggestions(query: String, isPrivate: Boolean, onPick: (String) -> Unit, modifier: Modifier = Modifier) {
     val app = LocalContext.current.applicationContext as? GoatBrowserApp ?: return
@@ -72,11 +57,6 @@ fun AddressSuggestions(query: String, isPrivate: Boolean, onPick: (String) -> Un
             (saved + visited).distinctBy { it.url }
         }
         suggestions = local
-        // Never send typing from private tabs, or anything that looks like an address.
-        val looksLikeAddress = "://" in typed || (' ' !in typed && '.' in typed)
-        if (isPrivate || looksLikeAddress || !app.preferences.stateFlow.first().searchSuggestions) return@LaunchedEffect
-        val web = withContext(Dispatchers.IO) { webSuggestions(typed) }
-        suggestions = local + web.take(5).map { Suggestion(it, it, Icons.Rounded.Search) }
     }
 
     if (suggestions.isEmpty()) return
