@@ -63,6 +63,9 @@ class AccountSync(
 
     fun approvalIntent(): Intent = Intent(ACTION_APPROVE).setPackage(ACCOUNT_PACKAGE)
 
+    /** The account app has no launcher icon, so this is how it is opened. */
+    fun manageIntent(): Intent = Intent(ACTION_MANAGE).setPackage(ACCOUNT_PACKAGE)
+
     fun sync(onDone: () -> Unit = {}) {
         scope.launch {
             mutex.withLock {
@@ -204,6 +207,7 @@ class AccountSync(
         const val ACCOUNT_PACKAGE = "com.goat.account"
         const val AUTHORITY = "$ACCOUNT_PACKAGE.provider"
         const val ACTION_APPROVE = "com.goat.account.action.APPROVE_BACKUP"
+        const val ACTION_MANAGE = "com.goat.account.action.MANAGE"
         const val METHOD_STATUS = "backup_status"
         const val METHOD_SAVE = "backup_save"
         const val METHOD_LOAD = "backup_load"

@@ -70,6 +70,16 @@ fun GoatAccountSection() {
                 Text(title, style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
                 Text(detail, style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
             }
+            if (state.status != AccountStatus.NOT_INSTALLED) {
+                Text(
+                    "Open Goat Account",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = palette.accentBright,
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        runCatching { approval.launch(sync.manageIntent()) }
+                    }.padding(vertical = 8.dp),
+                )
+            }
             if (connected) {
                 LiquidGlassToggleRow(Icons.Rounded.CloudUpload, "Back up automatically", "History, bookmarks, shortcuts and settings", enabled, {
                     enabled = it
