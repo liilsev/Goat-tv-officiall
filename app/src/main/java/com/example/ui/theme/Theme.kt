@@ -61,11 +61,12 @@ private val GoatLightColorScheme = lightColorScheme(
 @Composable
 fun GoatBrowserTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
-    colorTheme: ColorTheme = ColorTheme.PURPLE,
+    colorTheme: ColorTheme = ColorTheme.SYSTEM,
     glassStyle: GlassStyle = GlassStyle.CLEAR,
     cornerStyle: CornerStyle = CornerStyle.ROUND,
     content: @Composable () -> Unit
 ) {
+    com.example.ui.designsystem.SystemColors.load(androidx.compose.ui.platform.LocalContext.current)
     // White glass themes are always light.
     val useDark = !colorTheme.whiteGlass && when (themeMode) {
         ThemeMode.DARK -> true

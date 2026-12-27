@@ -3,6 +3,8 @@ package com.example.browser
 import com.example.ui.designsystem.CornerStyle
 import com.example.ui.designsystem.GlassStyle
 import com.example.ui.designsystem.ColorTheme
+import com.example.data.BrowserPreferencesState
+import com.example.ui.designsystem.Wallpaper
 import android.content.Context
 import android.net.Uri
 import android.view.View
@@ -156,10 +158,34 @@ class BrowserViewModel(
     private val _pageScrollY = MutableStateFlow(0)
     val pageScrollY: StateFlow<Int> = _pageScrollY.asStateFlow()
 
-    val colorTheme: StateFlow<ColorTheme> = MutableStateFlow(ColorTheme.PURPLE).also { out ->
+    val colorTheme: StateFlow<ColorTheme> = MutableStateFlow(ColorTheme.SYSTEM).also { out ->
         viewModelScope.launch { preferences.stateFlow.collect { out.value = it.colorTheme } }
     }
     fun setColorTheme(theme: ColorTheme) { viewModelScope.launch { preferences.setColorTheme(theme) } }
+
+    val wallpaper: StateFlow<Wallpaper> = MutableStateFlow(Wallpaper.CLASSIC).also { out ->
+        viewModelScope.launch { preferences.stateFlow.collect { out.value = it.wallpaper } }
+    }
+    val wallpaperOnSites: StateFlow<Boolean> = MutableStateFlow(false).also { out ->
+        viewModelScope.launch { preferences.stateFlow.collect { out.value = it.wallpaperOnSites } }
+    }
+    fun setWallpaper(wallpaper: Wallpaper) {
+        viewModelScope.launch {
+            preferences.setWallpaper(wallpaper)
+            preferences.setUseWallpaper(true)
+        }
+    }
+    fun setWallpaperOnSites(enabled: Boolean) { viewModelScope.launch { preferences.setWallpaperOnSites(enabled) } }
+
+    /** Sends the theme to websites again, after the phone's theme color changed. */
+    fun refreshTheme() {
+        viewModelScope.launch { sendTheme(preferences.stateFlow.first()) }
+    }
+
+    private fun sendTheme(prefs: BrowserPreferencesState) {
+        val site = prefs.wallpaper.takeIf { prefs.wallpaperOnSites && prefs.colorTheme != ColorTheme.AMOLED }
+        GoatRuntime.setTheme(prefs.themeMode, prefs.glassStyle, prefs.colorTheme, site?.id.orEmpty())
+    }
 
     val glassStyle: StateFlow<GlassStyle> = MutableStateFlow(GlassStyle.CLEAR).also { out ->
         viewModelScope.launch { preferences.stateFlow.collect { out.value = it.glassStyle } }
@@ -174,7 +200,7 @@ class BrowserViewModel(
         viewModelScope.launch {
             preferences.stateFlow.collect { prefs ->
                 out.value = prefs.themeMode
-                GoatRuntime.setTheme(prefs.themeMode, prefs.glassStyle, prefs.colorTheme)
+                sendTheme(prefs)
                 _uiState.update { state ->
                     state.copy(
                         searchEngine = SearchEngine.GOAT_SEARCH,

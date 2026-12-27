@@ -88,6 +88,9 @@
     const shadow = night ? 'rgba(0,0,0,.5)' : 'rgba(40,30,90,.16)';
     const strong = config.white ? '33' : (night ? '66' : '55');
     const soft = config.white ? '1f' : '33';
+    const picture = config.wallpaper
+      ? `url("${browser.runtime.getURL(`walls/${config.wallpaper}_${night ? 'dark' : 'light'}.jpg`)}") center / cover no-repeat, `
+      : '';
     const backdrop = plainBackdrop ? `
       html { background: ${night ? '#0b0b12' : '#f6f7fb'} !important; }
       html::before {
@@ -96,6 +99,7 @@
           radial-gradient(60vmax 60vmax at 0% 0%, ${a}${strong}, transparent 70%),
           radial-gradient(55vmax 55vmax at 100% 35%, ${a}${soft}, transparent 70%),
           radial-gradient(65vmax 65vmax at 20% 100%, ${a}${strong}, transparent 70%);
+        ${picture ? `background: ${picture}${night ? '#0b0b12' : '#f6f7fb'};` : ''}
       }` : '';
     return `${backdrop}
       [${MARK}="page"] { background-color: transparent !important; }

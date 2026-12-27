@@ -1,13 +1,14 @@
 {
   "manifest_version": 2,
   "name": "Goat Site Glass",
-  "version": "1.9.0",
+  "version": "2.0.0",
   "description": "Gives websites the browser's glass style.",
   "browser_specific_settings": {
     "gecko": { "id": "site-glass@goatbrowser.app", "strict_min_version": "100.0" }
   },
   "permissions": ["geckoViewAddons", "nativeMessaging", "storage", "<all_urls>"],
   "background": { "scripts": ["background.js"] },
+  "web_accessible_resources": ["walls/*"],
   "content_scripts": [
     { "matches": ["http://*/*", "https://*/*"], "js": ["content.js"], "run_at": "document_end" }
   ]

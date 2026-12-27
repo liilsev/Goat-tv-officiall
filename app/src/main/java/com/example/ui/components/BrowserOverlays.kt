@@ -1,5 +1,11 @@
 package com.example.ui.components
 
+import com.example.ui.designsystem.Wallpaper
+import com.example.ui.designsystem.LocalWallpaper
+import com.example.ui.designsystem.rememberWallpaper
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.Image
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.verticalScroll
@@ -492,6 +498,9 @@ fun SettingsSheet(
     onSetColorTheme: (ColorTheme) -> Unit = {},
     onSetGlassStyle: (GlassStyle) -> Unit = {},
     onSetCornerStyle: (CornerStyle) -> Unit = {},
+    onSetWallpaper: (Wallpaper) -> Unit = {},
+    wallpaperOnSites: Boolean = false,
+    onSetWallpaperOnSites: (Boolean) -> Unit = {},
     onSetSearchEngine: (SearchEngine) -> Unit,
     onSetTrackingProtection: (Boolean) -> Unit,
     onSetBlockThirdPartyCookies: (Boolean) -> Unit,
@@ -558,6 +567,8 @@ fun SettingsSheet(
                             }
                         }
                         ThemePicker(colorTheme, onSetColorTheme)
+                        WallpaperPicker(LocalWallpaper.current, onSetWallpaper)
+                        LiquidGlassToggleRow(Icons.Rounded.Wallpaper, "Wallpaper on websites", "Show it behind pages with a plain background", wallpaperOnSites, onSetWallpaperOnSites)
                         Text("Glass style", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
                         GlassStyle.entries.chunked(3).forEach { row ->
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -901,6 +912,41 @@ private fun ThemePicker(selected: ColorTheme, onSelect: (ColorTheme) -> Unit) {
                         repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WallpaperPicker(selected: Wallpaper, onSelect: (Wallpaper) -> Unit) {
+    val palette = LocalGlassPalette.current
+    Text("Wallpaper", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Wallpaper.entries.forEach { wallpaper ->
+            Column(
+                modifier = Modifier.clickable { onSelect(wallpaper) }.testTag("wallpaper_${wallpaper.id}"),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                val picture = rememberWallpaper(wallpaper, palette.isDark, sample = 4)
+                val shape = RoundedCornerShape(12.dp)
+                Box(
+                    modifier = Modifier
+                        .size(width = 56.dp, height = 96.dp)
+                        .clip(shape)
+                        .border(
+                            width = if (wallpaper == selected) 3.dp else 1.dp,
+                            color = if (wallpaper == selected) palette.textPrimary else palette.hairlineBorder,
+                            shape = shape
+                        )
+                ) {
+                    if (picture != null) {
+                        Image(picture, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    }
+                }
+                Text(wallpaper.label, style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, maxLines = 1)
             }
         }
     }

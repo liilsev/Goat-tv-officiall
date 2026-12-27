@@ -3,6 +3,7 @@ package com.example.data
 import com.example.ui.designsystem.CornerStyle
 import com.example.ui.designsystem.GlassStyle
 import com.example.ui.designsystem.ColorTheme
+import com.example.ui.designsystem.Wallpaper
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -29,7 +30,9 @@ private val Context.goatPrefsStore: DataStore<Preferences> by preferencesDataSto
 
 data class BrowserPreferencesState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val colorTheme: ColorTheme = ColorTheme.PURPLE,
+    val colorTheme: ColorTheme = ColorTheme.SYSTEM,
+    val wallpaper: Wallpaper = Wallpaper.CLASSIC,
+    val wallpaperOnSites: Boolean = false,
     val glassStyle: GlassStyle = GlassStyle.CLEAR,
     val cornerStyle: CornerStyle = CornerStyle.ROUND,
     val searchEngine: SearchEngine = SearchEngine.GOAT_SEARCH,
@@ -66,6 +69,8 @@ class BrowserPreferences(private val context: Context) {
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val COLOR_THEME = stringPreferencesKey("color_theme")
+        val WALLPAPER = stringPreferencesKey("wallpaper")
+        val WALLPAPER_ON_SITES = booleanPreferencesKey("wallpaper_on_sites")
         val GLASS_STYLE = stringPreferencesKey("glass_style")
         val CORNER_STYLE = stringPreferencesKey("corner_style")
         val SEARCH_ENGINE = stringPreferencesKey("search_engine")
@@ -104,7 +109,9 @@ class BrowserPreferences(private val context: Context) {
         val engine = SearchEngine.GOAT_SEARCH
         BrowserPreferencesState(
             themeMode = theme,
-            colorTheme = ColorTheme.entries.firstOrNull { it.name == prefs[Keys.COLOR_THEME] } ?: ColorTheme.PURPLE,
+            colorTheme = ColorTheme.entries.firstOrNull { it.name == prefs[Keys.COLOR_THEME] } ?: ColorTheme.SYSTEM,
+            wallpaper = Wallpaper.entries.firstOrNull { it.name == prefs[Keys.WALLPAPER] } ?: Wallpaper.CLASSIC,
+            wallpaperOnSites = prefs[Keys.WALLPAPER_ON_SITES] ?: false,
             glassStyle = GlassStyle.entries.firstOrNull { it.name == prefs[Keys.GLASS_STYLE] } ?: GlassStyle.CLEAR,
             cornerStyle = CornerStyle.entries.firstOrNull { it.name == prefs[Keys.CORNER_STYLE] } ?: CornerStyle.ROUND,
             searchEngine = engine,
@@ -138,6 +145,8 @@ class BrowserPreferences(private val context: Context) {
     }
 
     suspend fun setColorTheme(theme: ColorTheme) = edit { it[Keys.COLOR_THEME] = theme.name }
+    suspend fun setWallpaper(wallpaper: Wallpaper) = edit { it[Keys.WALLPAPER] = wallpaper.name }
+    suspend fun setWallpaperOnSites(enabled: Boolean) = edit { it[Keys.WALLPAPER_ON_SITES] = enabled }
     suspend fun setGlassStyle(style: GlassStyle) = edit { it[Keys.GLASS_STYLE] = style.name }
     suspend fun setCornerStyle(style: CornerStyle) = edit { it[Keys.CORNER_STYLE] = style.name }
     suspend fun setThemeMode(mode: ThemeMode) = edit { it[Keys.THEME_MODE] = mode.name }

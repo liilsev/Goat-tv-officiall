@@ -134,14 +134,16 @@ enum class ThemeMode(val label: String) {
 /** Color styles; each works in both dark and light mode. */
 enum class ColorTheme(
     val label: String,
-    val accent: Color,
-    val bright: Color,
-    val darkBase: Color,
-    val lightBase: Color,
-    val wallpaperHue: Float,
+    private val fixedAccent: Color,
+    private val fixedBright: Color,
+    private val fixedDarkBase: Color,
+    private val fixedLightBase: Color,
+    private val fixedHue: Float,
     /** Pure white, strongly blurred glass; always light. */
     val whiteGlass: Boolean = false,
 ) {
+    /** The phone's own theme color (Android 12 and up). */
+    SYSTEM("System", Color(0xFF8B5CF6), Color(0xFFB98CFF), Color(0xFF0A0812), Color(0xFFF7F4FC), 0f),
     PURPLE("Purple", Color(0xFF8B5CF6), Color(0xFFB98CFF), Color(0xFF0A0812), Color(0xFFF7F4FC), 0f),
     OCEAN("Ocean", Color(0xFF2563EB), Color(0xFF60A5FA), Color(0xFF060B16), Color(0xFFF2F6FD), -55f),
     EMERALD("Emerald", Color(0xFF059669), Color(0xFF34D399), Color(0xFF05110D), Color(0xFFF1FAF6), -115f),
@@ -194,7 +196,40 @@ enum class ColorTheme(
     OPAL("Opal", Color(0xFF279B97), Color(0xFF4BD2CE), Color(0xFF061110), Color(0xFFFBFEFE), -84f, true),
     CLOUD("Cloud", Color(0xFF2280BF), Color(0xFF5AACE2), Color(0xFF060D11), Color(0xFFFBFDFE), -58f, true),
     BLUSH("Blush", Color(0xFFDD3C67), Color(0xFFEA8AA4), Color(0xFF110609), Color(0xFFFEFBFC), 82f, true),
-    HONEYDEW("Honeydew", Color(0xFF3D962C), Color(0xFF66CD51), Color(0xFF081106), Color(0xFFFCFEFB), -152f, true),
+    HONEYDEW("Honeydew", Color(0xFF3D962C), Color(0xFF66CD51), Color(0xFF081106), Color(0xFFFCFEFB), -152f, true),;
+
+    val accent: Color get() = if (this == SYSTEM) SystemColors.accent ?: fixedAccent else fixedAccent
+    val bright: Color get() = if (this == SYSTEM) SystemColors.bright ?: fixedBright else fixedBright
+    val darkBase: Color get() = if (this == SYSTEM) SystemColors.darkBase ?: fixedDarkBase else fixedDarkBase
+    val lightBase: Color get() = if (this == SYSTEM) SystemColors.lightBase ?: fixedLightBase else fixedLightBase
+    val wallpaperHue: Float get() = if (this == SYSTEM) SystemColors.hue else fixedHue
+}
+
+/** The colors Android derived from the phone's wallpaper or chosen theme. */
+object SystemColors {
+    var accent: Color? = null
+        private set
+    var bright: Color? = null
+        private set
+    var darkBase: Color? = null
+        private set
+    var lightBase: Color? = null
+        private set
+    var hue: Float = 0f
+        private set
+
+    fun load(context: android.content.Context) {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) return
+        val main = context.getColor(android.R.color.system_accent1_600)
+        accent = Color(main)
+        bright = Color(context.getColor(android.R.color.system_accent1_300))
+        darkBase = Color(context.getColor(android.R.color.system_neutral1_900))
+        lightBase = Color(context.getColor(android.R.color.system_neutral1_10))
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(main, hsv)
+        // The classic wallpaper is purple (262 degrees).
+        hue = (hsv[0] - 262f + 540f) % 360f - 180f
+    }
 }
 
 fun GlassPalette.themed(theme: ColorTheme): GlassPalette {

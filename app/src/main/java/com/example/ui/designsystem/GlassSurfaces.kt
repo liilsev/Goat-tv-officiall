@@ -258,8 +258,14 @@ fun LiquidGlassBackdrop(
             } else {
                 Modifier.fillMaxSize()
             }
+            val chosen = LocalWallpaper.current
+            val picture = if (chosen == Wallpaper.CLASSIC) null else rememberWallpaper(chosen, palette.isDark)
             Image(
-                painter = painterResource(id = wallpaperRes),
+                painter = if (picture != null) {
+                    remember(picture) { androidx.compose.ui.graphics.painter.BitmapPainter(picture) }
+                } else {
+                    painterResource(id = wallpaperRes)
+                },
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 alpha = when {
@@ -268,7 +274,8 @@ fun LiquidGlassBackdrop(
                     palette.isDark -> 1f
                     else -> 1f
                 },
-                colorFilter = if (palette.wallpaperHue != 0f) hueRotation(palette.wallpaperHue) else null,
+                // Only the classic art takes the theme's hue; the others have their own colors.
+                colorFilter = if (picture == null && palette.wallpaperHue != 0f) hueRotation(palette.wallpaperHue) else null,
                 modifier = imgModifier
             )
         }

@@ -189,7 +189,12 @@ class MainActivity : ComponentActivity() {
                 }
         }
 
+        // Before the first theme is drawn or sent to websites.
+        com.example.ui.designsystem.SystemColors.load(this)
+        viewModel.refreshTheme()
+
         setContent {
+            val wallpaper by viewModel.wallpaper.collectAsStateWithLifecycle()
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
             val colorTheme by viewModel.colorTheme.collectAsStateWithLifecycle()
             val glassStyle by viewModel.glassStyle.collectAsStateWithLifecycle()
@@ -200,7 +205,9 @@ class MainActivity : ComponentActivity() {
                 glassStyle = glassStyle,
                 cornerStyle = cornerStyle
             ) {
-                GoatBrowserRoot(viewModel = viewModel)
+                CompositionLocalProvider(com.example.ui.designsystem.LocalWallpaper provides wallpaper) {
+                    GoatBrowserRoot(viewModel = viewModel)
+                }
             }
         }
     }
@@ -1029,6 +1036,9 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         onSetColorTheme = viewModel::setColorTheme,
                         onSetGlassStyle = viewModel::setGlassStyle,
                         onSetCornerStyle = viewModel::setCornerStyle,
+                        onSetWallpaper = viewModel::setWallpaper,
+                        wallpaperOnSites = viewModel.wallpaperOnSites.collectAsStateWithLifecycle().value,
+                        onSetWallpaperOnSites = viewModel::setWallpaperOnSites,
                         onSetSearchEngine = viewModel::setSearchEngine,
                         onSetTrackingProtection = viewModel::setTrackingProtection,
                         onSetBlockThirdPartyCookies = viewModel::setBlockThirdPartyCookies,

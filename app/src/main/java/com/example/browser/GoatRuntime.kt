@@ -54,7 +54,7 @@ object GoatRuntime {
     }
 
     /** Websites see the browser's light or dark choice as their preferred color scheme. */
-    fun setTheme(themeMode: ThemeMode, glassStyle: GlassStyle, colorTheme: ColorTheme) {
+    fun setTheme(themeMode: ThemeMode, glassStyle: GlassStyle, colorTheme: ColorTheme, wallpaper: String = "") {
         colorScheme = when (if (colorTheme.whiteGlass) ThemeMode.LIGHT else themeMode) {
             ThemeMode.DARK -> GeckoRuntimeSettings.COLOR_SCHEME_DARK
             ThemeMode.LIGHT -> GeckoRuntimeSettings.COLOR_SCHEME_LIGHT
@@ -68,6 +68,7 @@ object GoatRuntime {
             .put("tinted", glassStyle.accentMix > 0f)
             .put("accent", String.format("#%06x", colorTheme.accent.toArgb() and 0xFFFFFF))
             .put("white", colorTheme.whiteGlass)
+            .put("wallpaper", wallpaper)
         runCatching { glassPort?.postMessage(glass) }
         runtime?.settings?.preferredColorScheme = colorScheme
     }
