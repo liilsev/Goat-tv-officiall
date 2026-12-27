@@ -201,9 +201,9 @@ class AccountSync(
         MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
 
     private companion object {
-        const val ACCOUNT_PACKAGE = "com.aistudio.goataccount.kzvqmr"
+        const val ACCOUNT_PACKAGE = "com.goat.account"
         const val AUTHORITY = "$ACCOUNT_PACKAGE.provider"
-        const val ACTION_APPROVE = "com.aistudio.goataccount.action.APPROVE_BACKUP"
+        const val ACTION_APPROVE = "com.goat.account.action.APPROVE_BACKUP"
         const val METHOD_STATUS = "backup_status"
         const val METHOD_SAVE = "backup_save"
         const val METHOD_LOAD = "backup_load"
