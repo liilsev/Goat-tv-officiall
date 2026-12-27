@@ -395,16 +395,7 @@ private fun EditingBottomSearchBar(
                     iconSize = 18.dp
                 )
             } else {
-                Image(
-                    painter = painterResource(id = R.drawable.goat_badge),
-                    contentDescription = searchEngine.shortBadge,
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(Color.White)
-                        .padding(4.dp)
-                )
-                Spacer(modifier = Modifier.width(2.dp))
+                VoiceAndScanButtons(onSpoken = onSubmit, onScanned = onInputChange)
             }
 
             LiquidGlassIconButton(

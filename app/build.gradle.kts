@@ -86,6 +86,8 @@ googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.W
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.
 dependencies {
+  // QR scanning that works without Google services.
+  implementation("com.journeyapps:zxing-android-embedded:4.3.0")
   // The ads SDK pulls in an old Fragment that breaks activity results.
   implementation("androidx.fragment:fragment-ktx:1.8.9")
    implementation("androidx.browser:browser:1.8.0")

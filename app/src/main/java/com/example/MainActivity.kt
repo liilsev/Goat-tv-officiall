@@ -4,6 +4,7 @@ import com.example.ui.components.CopiedLinkPrompt
 import com.example.ui.designsystem.styled
 import com.example.ui.designsystem.themed
 import com.example.ui.designsystem.LocalColorTheme
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.ui.layout.layout
@@ -798,6 +799,22 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         modifier = Modifier
                             .align(if (barAtTop) Alignment.TopCenter else Alignment.BottomCenter)
                             .offset(y = if (barAtTop) -toolbarScrollOffset else toolbarScrollOffset)
+                    )
+                }
+
+                if (state.isAddressBarEditing) {
+                    com.example.ui.components.AddressSuggestions(
+                        query = state.addressInput,
+                        isPrivate = activeTab.isPrivate,
+                        onPick = { picked ->
+                            toolbarInteractionNonce += 1
+                            viewModel.navigateFromInput(picked)
+                        },
+                        // Next to the address bar, on the side away from the screen edge.
+                        modifier = Modifier
+                            .align(if (barAtTop) Alignment.TopCenter else Alignment.BottomCenter)
+                            .imePadding()
+                            .padding(top = if (barAtTop) 76.dp else 0.dp, bottom = if (barAtTop) 0.dp else 76.dp),
                     )
                 }
 

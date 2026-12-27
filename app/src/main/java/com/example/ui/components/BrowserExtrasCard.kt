@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -120,6 +121,9 @@ fun BrowserExtrasCard() {
             })
             LiquidGlassToggleRow(Icons.Rounded.DeleteSweep, "Clear on restart", "Delete history and cookies each time the browser starts fresh", settings.clearOnExit, {
                 scope.launch { app.preferences.setClearOnExit(it) }
+            })
+            LiquidGlassToggleRow(Icons.Rounded.Search, "Search suggestions", "What you type is sent to DuckDuckGo, never from private tabs", settings.searchSuggestions, {
+                scope.launch { app.preferences.setSearchSuggestions(it) }
             })
             action("Export bookmarks", "Save them to a file other browsers can read") { runCatching { export.launch("bookmarks.html") } }
             action("Import bookmarks", "Load a bookmarks file from another browser") { runCatching { import.launch(arrayOf("text/html")) } }

@@ -69,6 +69,7 @@ data class BrowserPreferencesState(
     val fixedAddressBar: Boolean = true,
     val httpsOnly: Boolean = false,
     val clearOnExit: Boolean = false,
+    val searchSuggestions: Boolean = true,
 )
 
 class BrowserPreferences(private val context: Context) {
@@ -112,6 +113,7 @@ class BrowserPreferences(private val context: Context) {
         val FIXED_ADDRESS_BAR = booleanPreferencesKey("fixed_address_bar")
         val HTTPS_ONLY = booleanPreferencesKey("https_only")
         val CLEAR_ON_EXIT = booleanPreferencesKey("clear_on_exit")
+        val SEARCH_SUGGESTIONS = booleanPreferencesKey("search_suggestions")
     }
 
     val stateFlow: Flow<BrowserPreferencesState> = context.goatPrefsStore.data.map { prefs ->
@@ -158,6 +160,7 @@ class BrowserPreferences(private val context: Context) {
             fixedAddressBar = prefs[Keys.FIXED_ADDRESS_BAR] ?: true,
             httpsOnly = prefs[Keys.HTTPS_ONLY] ?: false,
             clearOnExit = prefs[Keys.CLEAR_ON_EXIT] ?: false,
+            searchSuggestions = prefs[Keys.SEARCH_SUGGESTIONS] ?: true,
         )
     }
 
@@ -168,7 +171,7 @@ class BrowserPreferences(private val context: Context) {
             GLASS_STYLE, CORNER_STYLE, TRACKING_PROTECTION, JAVASCRIPT_ENABLED, BLOCK_3P_COOKIES,
             SHOW_CLOCK, SHOW_RECENT, USE_WALLPAPER, SHOW_WEATHER, MEDIA_RADAR, MEDIA_AUTO_BADGE,
             DEFAULT_VIDEO_QUALITY, DEFAULT_AUDIO_FORMAT, DEFAULT_SUB_FORMAT, MAX_CONCURRENT_DL,
-            PAGE_ZOOM, HTTPS_ONLY, CLEAR_ON_EXIT, USE_APP_VIDEO_PLAYER, BAR_AT_TOP, PIP_ON_LEAVE, BACKGROUND_PLAY, FIXED_ADDRESS_BAR,
+            PAGE_ZOOM, HTTPS_ONLY, CLEAR_ON_EXIT, SEARCH_SUGGESTIONS, USE_APP_VIDEO_PLAYER, BAR_AT_TOP, PIP_ON_LEAVE, BACKGROUND_PLAY, FIXED_ADDRESS_BAR,
         )
     }
 
@@ -195,6 +198,7 @@ class BrowserPreferences(private val context: Context) {
     }
 
     suspend fun setHttpsOnly(enabled: Boolean) = edit { it[Keys.HTTPS_ONLY] = enabled }
+    suspend fun setSearchSuggestions(enabled: Boolean) = edit { it[Keys.SEARCH_SUGGESTIONS] = enabled }
     suspend fun setClearOnExit(enabled: Boolean) = edit { it[Keys.CLEAR_ON_EXIT] = enabled }
     suspend fun setColorTheme(theme: ColorTheme) = edit {
         it[Keys.COLOR_THEME] = theme.name
