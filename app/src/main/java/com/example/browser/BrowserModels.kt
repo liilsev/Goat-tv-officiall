@@ -7,6 +7,11 @@ import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.util.UUID
 
+/** Goat Search's address, and the earlier one that old tabs may still use. */
+fun isGoatSearchHost(host: String): Boolean =
+    host == "goat-search-engine.liilsev.workers.dev" ||
+        host == "goat-search.ai.studio" || host.endsWith(".goat-search.ai.studio")
+
 enum class SearchEngine(
     val id: String,
     val displayName: String,
@@ -17,8 +22,8 @@ enum class SearchEngine(
     GOAT_SEARCH(
         id = "goat",
         displayName = "Goat Search",
-        queryTemplate = "https://goat-search.ai.studio/search?q=%s",
-        homeUrl = "https://goat-search.ai.studio/search",
+        queryTemplate = "https://goat-search-engine.liilsev.workers.dev/search?q=%s",
+        homeUrl = "https://goat-search-engine.liilsev.workers.dev/search",
         shortBadge = "GS"
     );
 
@@ -55,7 +60,7 @@ object SearchEngineBlocker {
 
     fun isBlockedHost(host: String): Boolean {
         val normalized = host.lowercase().trim().trimEnd('.')
-        if (normalized.isBlank() || normalized == "goat-search.ai.studio" || normalized.endsWith(".goat-search.ai.studio")) {
+        if (normalized.isBlank() || isGoatSearchHost(normalized)) {
             return false
         }
         return blockedHostRegexes.any { it.matches(normalized) }
@@ -135,7 +140,7 @@ data class BrowserTab(
             } catch (_: Exception) {
                 ""
             }
-            return host == "goat-search.ai.studio" || host.endsWith(".goat-search.ai.studio")
+            return isGoatSearchHost(host)
         }
 
     val searchQueryFromUrl: String?

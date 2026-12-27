@@ -768,7 +768,7 @@ class GeckoBrowserEngine(
                 val currentHost = tabUrls[tabId]?.let { android.net.Uri.parse(it).host }.orEmpty()
                 if (request.target == GeckoSession.NavigationDelegate.TARGET_WINDOW_NEW &&
                     request.hasUserGesture &&
-                    (currentHost == "goat-search.ai.studio" || currentHost.endsWith(".goat-search.ai.studio")) &&
+                    isGoatSearchHost(currentHost) &&
                     (uri.startsWith("https://") || uri.startsWith("http://"))
                 ) {
                     postMain { session.loadUri(uri) }

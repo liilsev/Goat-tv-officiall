@@ -655,7 +655,7 @@ class BrowserViewModel(
         if (!pageUrl.startsWith("http://", ignoreCase = true) &&
             !pageUrl.startsWith("https://", ignoreCase = true)
         ) return
-        if (!manual && pageUrl.contains("goat-search.ai.studio", ignoreCase = true)) return
+        if (!manual && isGoatSearchHost(runCatching { java.net.URI(pageUrl).host }.getOrNull().orEmpty())) return
         if (!manual) {
             // The scan downloads the page again, so it only runs when the extension cannot see
             // the video itself (YouTube, or no extension), and once per page.
