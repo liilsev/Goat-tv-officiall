@@ -906,6 +906,7 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         onOpenHistory = { viewModel.setOverlay(BrowserOverlay.HISTORY) },
                         onOpenExtensions = { viewModel.setOverlay(BrowserOverlay.EXTENSIONS) },
                         onOpenSettings = { viewModel.setOverlay(BrowserOverlay.SETTINGS) },
+                        onOpenAccount = { viewModel.setOverlay(BrowserOverlay.ACCOUNT) },
                         onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) },
                         onAddShortcut = { viewModel.addToHomeScreen(context, asApp = false); viewModel.setOverlay(BrowserOverlay.NONE) },
                         onInstallApp = { viewModel.addToHomeScreen(context, asApp = true); viewModel.setOverlay(BrowserOverlay.NONE) }
@@ -996,6 +997,11 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         onDelete = viewModel::deleteHistoryEntry,
                         onClearAll = viewModel::clearHistory,
                         onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) }
+                    )
+
+                    BrowserOverlay.ACCOUNT -> com.example.ui.components.GoatAccountSheet(
+                        isPrivate = activeTab.isPrivate,
+                        onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) },
                     )
 
                     BrowserOverlay.EXTENSIONS -> ExtensionsSheet(

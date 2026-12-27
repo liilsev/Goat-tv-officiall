@@ -20,6 +20,7 @@ import com.example.ui.designsystem.GlassStyle
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import com.example.ui.designsystem.ColorTheme
+import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.PictureInPicture
@@ -143,6 +144,7 @@ fun BrowserMenuSheet(
     onOpenExtensions: () -> Unit,
     onOpenSettings: () -> Unit,
     onDismiss: () -> Unit,
+    onOpenAccount: () -> Unit = {},
     onAddShortcut: () -> Unit = {},
     onInstallApp: () -> Unit = {},
     siteBlocking: Boolean? = null,
@@ -222,6 +224,7 @@ fun BrowserMenuSheet(
                         MenuRowItem(Icons.Rounded.AddToHomeScreen, "Add shortcut to home screen", onAddShortcut, activeTab.isPrivate)
                         MenuRowItem(Icons.Rounded.InstallMobile, "Install app", onInstallApp, activeTab.isPrivate)
                     }
+                    MenuRowItem(Icons.Rounded.AccountCircle, "Goat Account", onOpenAccount, activeTab.isPrivate)
                     MenuRowItem(Icons.Rounded.Settings, stringResource(R.string.action_settings), onOpenSettings, activeTab.isPrivate, modifier = Modifier.testTag("menu_settings_item"))
                 }
             }
@@ -545,8 +548,6 @@ fun SettingsSheet(
         ) {
             item { SheetHeader(stringResource(R.string.action_settings), onDismiss) }
 
-            item { GoatAccountSection() }
-
             // GENERAL: Appearance
             item {
                 LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
@@ -856,7 +857,7 @@ fun SettingsSheet(
 }
 
 @Composable
-private fun SheetHeader(title: String, onClose: () -> Unit) {
+internal fun SheetHeader(title: String, onClose: () -> Unit) {
     val palette = LocalGlassPalette.current
     Row(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
         Text(title, style = MaterialTheme.typography.headlineMedium, color = palette.textPrimary)

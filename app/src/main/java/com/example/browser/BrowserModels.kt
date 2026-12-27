@@ -242,7 +242,8 @@ enum class BrowserOverlay {
     HISTORY,
     EXTENSIONS,
     SETTINGS,
-    MENU
+    MENU,
+    ACCOUNT
 }
 
 data class TelegramLinkState(

@@ -22,6 +22,16 @@ import java.util.zip.GZIPOutputStream
 
 enum class AccountStatus { NOT_INSTALLED, OUTDATED, SIGNED_OUT, NEEDS_APPROVAL, REVOKED, CONNECTED, OFF }
 
+class AccountProfile(
+    val name: String,
+    val handle: String,
+    val number: Long,
+    val phone: String,
+    val bio: String,
+    val createdAt: Long,
+    val avatar: ByteArray?,
+)
+
 data class AccountState(
     val status: AccountStatus = AccountStatus.NOT_INSTALLED,
     val email: String = "",
@@ -65,6 +75,21 @@ class AccountSync(
 
     /** The account app has no launcher icon, so this is how it is opened. */
     fun manageIntent(): Intent = Intent(ACTION_MANAGE).setPackage(ACCOUNT_PACKAGE)
+
+    /** Null when not connected, offline, or the account app is too old. */
+    suspend fun loadProfile(): AccountProfile? = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        val reply = runCatching { call(METHOD_PROFILE) }.getOrNull()
+        if (reply?.getBoolean("ok") != true) return@withContext null
+        AccountProfile(
+            name = reply.getString("display_name").orEmpty(),
+            handle = reply.getString("goat_handle").orEmpty(),
+            number = reply.getLong("user_number"),
+            phone = reply.getString("phone").orEmpty(),
+            bio = reply.getString("bio").orEmpty(),
+            createdAt = reply.getLong("created_at"),
+            avatar = reply.getByteArray("avatar"),
+        )
+    }
 
     fun sync(onDone: () -> Unit = {}) {
         scope.launch {
@@ -211,6 +236,7 @@ class AccountSync(
         const val METHOD_STATUS = "backup_status"
         const val METHOD_SAVE = "backup_save"
         const val METHOD_LOAD = "backup_load"
+        const val METHOD_PROFILE = "backup_profile"
         const val MAX_BYTES = 700_000
         const val ENABLED = "enabled"
         const val ASKED = "asked"
