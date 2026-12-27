@@ -178,6 +178,13 @@ class BrowserViewModel(
         viewModelScope.launch { preferences.stateFlow.collect { out.value = it.wallpaperVersion } }
     }
 
+    val themeFollowsWallpaper: StateFlow<Boolean> = MutableStateFlow(false).also { out ->
+        viewModelScope.launch { preferences.stateFlow.collect { out.value = it.themeFollowsWallpaper } }
+    }
+    fun setThemeFollowsWallpaper(enabled: Boolean) {
+        viewModelScope.launch { preferences.setThemeFollowsWallpaper(enabled) }
+    }
+
     /** Set by the activity; reads the user's picture for websites. */
     var customWallpaperData: () -> String = { "" }
 
@@ -210,7 +217,14 @@ class BrowserViewModel(
             site?.id.orEmpty()
         }
         val picture = if (site == Wallpaper.CUSTOM) customWallpaperData() else ""
-        GoatRuntime.setTheme(prefs.themeMode, prefs.glassStyle, prefs.colorTheme, background, picture)
+        val follows = prefs.themeFollowsWallpaper
+        val mode = when (com.example.ui.designsystem.WallpaperTheme.dark.takeIf { follows }) {
+            true -> ThemeMode.DARK
+            false -> ThemeMode.LIGHT
+            null -> prefs.themeMode
+        }
+        val theme = if (follows) ColorTheme.WALLPAPER else prefs.colorTheme
+        GoatRuntime.setTheme(mode, prefs.glassStyle, theme, background, picture)
     }
 
     val glassStyle: StateFlow<GlassStyle> = MutableStateFlow(GlassStyle.CLEAR).also { out ->

@@ -204,9 +204,28 @@ class MainActivity : ComponentActivity() {
             val colorTheme by viewModel.colorTheme.collectAsStateWithLifecycle()
             val glassStyle by viewModel.glassStyle.collectAsStateWithLifecycle()
             val cornerStyle by viewModel.cornerStyle.collectAsStateWithLifecycle()
+            val follows by viewModel.themeFollowsWallpaper.collectAsStateWithLifecycle()
+            // Read the wallpaper's colors before drawing with them.
+            val wallpaperTones = remember(follows, wallpaper, wallpaperColor, wallpaperVersion) {
+                if (!follows) {
+                    null
+                } else {
+                    com.example.ui.designsystem.WallpaperTheme.update(
+                        this@MainActivity, wallpaper, androidx.compose.ui.graphics.Color(wallpaperColor)
+                    )
+                    com.example.ui.designsystem.WallpaperTheme.accent to com.example.ui.designsystem.WallpaperTheme.dark
+                }
+            }
+            // Websites get the same colors.
+            androidx.compose.runtime.LaunchedEffect(wallpaperTones) { viewModel.refreshTheme() }
             GoatBrowserTheme(
-                themeMode = themeMode,
-                colorTheme = colorTheme,
+                themeMode = when (wallpaperTones?.second) {
+                    true -> com.example.ui.designsystem.ThemeMode.DARK
+                    false -> com.example.ui.designsystem.ThemeMode.LIGHT
+                    null -> themeMode
+                },
+                colorTheme = if (follows) com.example.ui.designsystem.ColorTheme.WALLPAPER else colorTheme,
+                wallpaperAccent = wallpaperTones?.first,
                 glassStyle = glassStyle,
                 cornerStyle = cornerStyle,
                 // Text has to stay readable on the chosen color.
@@ -1049,6 +1068,8 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         onSetGlassStyle = viewModel::setGlassStyle,
                         onSetCornerStyle = viewModel::setCornerStyle,
                         onSetWallpaper = viewModel::setWallpaper,
+                        themeFollowsWallpaper = viewModel.themeFollowsWallpaper.collectAsStateWithLifecycle().value,
+                        onSetThemeFollowsWallpaper = viewModel::setThemeFollowsWallpaper,
                         onSetWallpaperColor = viewModel::setWallpaperColor,
                         onPickWallpaper = { viewModel.setCustomWallpaper(context, it) },
                         wallpaperOnSites = viewModel.wallpaperOnSites.collectAsStateWithLifecycle().value,

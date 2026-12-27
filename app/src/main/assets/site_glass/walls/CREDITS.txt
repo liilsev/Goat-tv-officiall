@@ -4,3 +4,4 @@ CC0: Ashim D'Silva (canyon), Canazei Granite Ridges (dolomites), Sunset by the P
 Unsplash License: Peter Thomas (peaks), David Emrich (dunes), Martin Adams (petals), Morskie Oko (fern),
 Nattu Adnan (shore), Aniket Deole (valley), Tj Holowaychuk (bloom), Viktor Forgacs (tower).
 Pexels License: Snow-Capped Mountain (summit).
+goat_*.jpg were supplied by the app owner.

@@ -20,6 +20,7 @@ import com.example.ui.designsystem.GlassStyle
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import com.example.ui.designsystem.ColorTheme
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.PictureInPicture
 import androidx.compose.foundation.background
@@ -505,6 +506,8 @@ fun SettingsSheet(
     onSetGlassStyle: (GlassStyle) -> Unit = {},
     onSetCornerStyle: (CornerStyle) -> Unit = {},
     onSetWallpaper: (Wallpaper) -> Unit = {},
+    themeFollowsWallpaper: Boolean = false,
+    onSetThemeFollowsWallpaper: (Boolean) -> Unit = {},
     onSetWallpaperColor: (Int) -> Unit = {},
     onPickWallpaper: (android.net.Uri) -> Unit = {},
     wallpaperOnSites: Boolean = false,
@@ -574,7 +577,8 @@ fun SettingsSheet(
                                 )
                             }
                         }
-                        ThemePicker(colorTheme, onSetColorTheme)
+                        ThemePicker(if (themeFollowsWallpaper) ColorTheme.WALLPAPER else colorTheme, onSetColorTheme)
+                        LiquidGlassToggleRow(Icons.Rounded.Palette, "Theme follows wallpaper", "Colors, dark and light come from your wallpaper", themeFollowsWallpaper, onSetThemeFollowsWallpaper)
                         WallpaperPicker(LocalWallpaper.current, onSetWallpaper, onSetWallpaperColor, onPickWallpaper)
                         LiquidGlassToggleRow(Icons.Rounded.Wallpaper, "Wallpaper on websites", "Show it behind pages with a plain background", wallpaperOnSites, onSetWallpaperOnSites)
                         Text("Glass style", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
@@ -892,7 +896,7 @@ private fun ThemePicker(selected: ColorTheme, onSelect: (ColorTheme) -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("Colors" to false, "White glass (always light)" to true).forEach { (title, white) ->
                 Text(title, style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
-                ColorTheme.entries.filter { it.whiteGlass == white }.chunked(4).forEach { row ->
+                ColorTheme.entries.filter { it.whiteGlass == white && it != ColorTheme.WALLPAPER }.chunked(4).forEach { row ->
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { theme ->
                             Column(
@@ -936,12 +940,13 @@ private fun WallpaperPicker(
     val choosePicture = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) onPick(uri)
     }
-    Text("Wallpaper", style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
+    listOf("Goats" to true, "Wallpaper" to false).forEach { (title, goats) ->
+    Text(title, style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
     Row(
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Wallpaper.entries.forEach { wallpaper ->
+        Wallpaper.entries.filter { it.isGoat == goats }.forEach { wallpaper ->
             Column(
                 modifier = Modifier
                     .clickable {
@@ -979,6 +984,7 @@ private fun WallpaperPicker(
                 Text(wallpaper.label, style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, maxLines = 1)
             }
         }
+    }
     }
     if (selected == Wallpaper.COLOR) ColorChooser(LocalWallpaperColor.current.toArgb(), onColor)
 }

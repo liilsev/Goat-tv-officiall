@@ -98,7 +98,7 @@
       ground = dark === night ? hex : `color-mix(in srgb, ${hex} ${night ? 40 : 30}%, ${ground})`;
       picture = 'none';
     } else if (config.wallpaper) {
-      const photo = config.wallpaper === 'custom' || config.wallpaper.startsWith('photo_');
+      const photo = config.wallpaper === 'custom' || config.wallpaper.startsWith('photo_') || config.wallpaper.startsWith('goat_');
       const source = config.wallpaper === 'custom'
         ? config.picture
         : browser.runtime.getURL(`walls/${config.wallpaper}${photo ? '' : `_${night ? 'dark' : 'light'}`}.jpg`);

@@ -34,6 +34,7 @@ data class BrowserPreferencesState(
     val colorTheme: ColorTheme = ColorTheme.SYSTEM,
     val wallpaper: Wallpaper = Wallpaper.CLASSIC,
     val wallpaperOnSites: Boolean = false,
+    val themeFollowsWallpaper: Boolean = false,
     val wallpaperVersion: Long = 0L,
     val wallpaperColor: Int = com.example.ui.designsystem.DEFAULT_WALLPAPER_COLOR,
     val glassStyle: GlassStyle = GlassStyle.CLEAR,
@@ -75,6 +76,7 @@ class BrowserPreferences(private val context: Context) {
         val WALLPAPER = stringPreferencesKey("wallpaper")
         val WALLPAPER_COLOR = intPreferencesKey("wallpaper_color")
         val WALLPAPER_VERSION = longPreferencesKey("wallpaper_version")
+        val FOLLOW_WALLPAPER = booleanPreferencesKey("theme_follows_wallpaper")
         val WALLPAPER_ON_SITES = booleanPreferencesKey("wallpaper_on_sites")
         val GLASS_STYLE = stringPreferencesKey("glass_style")
         val CORNER_STYLE = stringPreferencesKey("corner_style")
@@ -117,6 +119,7 @@ class BrowserPreferences(private val context: Context) {
             colorTheme = ColorTheme.entries.firstOrNull { it.name == prefs[Keys.COLOR_THEME] } ?: ColorTheme.SYSTEM,
             wallpaper = Wallpaper.entries.firstOrNull { it.name == prefs[Keys.WALLPAPER] } ?: Wallpaper.CLASSIC,
             wallpaperOnSites = prefs[Keys.WALLPAPER_ON_SITES] ?: false,
+            themeFollowsWallpaper = prefs[Keys.FOLLOW_WALLPAPER] ?: false,
             wallpaperVersion = prefs[Keys.WALLPAPER_VERSION] ?: 0L,
             wallpaperColor = prefs[Keys.WALLPAPER_COLOR] ?: com.example.ui.designsystem.DEFAULT_WALLPAPER_COLOR,
             glassStyle = GlassStyle.entries.firstOrNull { it.name == prefs[Keys.GLASS_STYLE] } ?: GlassStyle.CLEAR,
@@ -151,7 +154,12 @@ class BrowserPreferences(private val context: Context) {
         )
     }
 
-    suspend fun setColorTheme(theme: ColorTheme) = edit { it[Keys.COLOR_THEME] = theme.name }
+    suspend fun setColorTheme(theme: ColorTheme) = edit {
+        it[Keys.COLOR_THEME] = theme.name
+        // Choosing a theme by hand ends following the wallpaper.
+        it[Keys.FOLLOW_WALLPAPER] = false
+    }
+    suspend fun setThemeFollowsWallpaper(enabled: Boolean) = edit { it[Keys.FOLLOW_WALLPAPER] = enabled }
     suspend fun setWallpaper(wallpaper: Wallpaper) = edit { it[Keys.WALLPAPER] = wallpaper.name }
     suspend fun setWallpaperColor(color: Int) = edit {
         it[Keys.WALLPAPER_COLOR] = color

@@ -26,6 +26,15 @@ enum class Wallpaper(val label: String, val isPhoto: Boolean = false) {
     CUSTOM("My photo"),
     /** One plain color chosen by the user; it has no picture files. */
     COLOR("Color"),
+    GOAT_DUSK("Dusk", true),
+    GOAT_GALAXY("Galaxy", true),
+    GOAT_MOON("Moon", true),
+    GOAT_NEON("Neon", true),
+    GOAT_DAWN("Dawn", true),
+    GOAT_IBEX("Ibex", true),
+    GOAT_BEARD("Beard", true),
+    GOAT_PIXEL("Pixel", true),
+    GOAT_LOGO("Logo", true),
     PHOTO_PEAKS("Peaks", true),
     PHOTO_VALLEY("Valley", true),
     PHOTO_SUMMIT("Summit", true),
@@ -49,6 +58,8 @@ enum class Wallpaper(val label: String, val isPhoto: Boolean = false) {
 
     /** Name used by the files, shared with the website glass extension. */
     val id: String get() = name.lowercase()
+
+    val isGoat: Boolean get() = name.startsWith("GOAT_")
 
     fun load(context: Context, dark: Boolean, sample: Int = 1): ImageBitmap? = runCatching {
         val options = BitmapFactory.Options().apply { inSampleSize = sample }

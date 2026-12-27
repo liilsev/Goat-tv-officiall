@@ -143,6 +143,8 @@ enum class ColorTheme(
     val whiteGlass: Boolean = false,
 ) {
     /** The phone's own theme color (Android 12 and up). */
+    /** Colors taken from the wallpaper; switched on by its own option, not picked from the list. */
+    WALLPAPER("Wallpaper", Color(0xFF64748B), Color(0xFF94A3B8), Color(0xFF0B0E13), Color(0xFFF5F7FA), 0f),
     SYSTEM("System", Color(0xFF8B5CF6), Color(0xFFB98CFF), Color(0xFF0A0812), Color(0xFFF7F4FC), 0f),
     PURPLE("Purple", Color(0xFF8B5CF6), Color(0xFFB98CFF), Color(0xFF0A0812), Color(0xFFF7F4FC), 0f),
     OCEAN("Ocean", Color(0xFF2563EB), Color(0xFF60A5FA), Color(0xFF060B16), Color(0xFFF2F6FD), -55f),
@@ -198,10 +200,26 @@ enum class ColorTheme(
     BLUSH("Blush", Color(0xFFDD3C67), Color(0xFFEA8AA4), Color(0xFF110609), Color(0xFFFEFBFC), 82f, true),
     HONEYDEW("Honeydew", Color(0xFF3D962C), Color(0xFF66CD51), Color(0xFF081106), Color(0xFFFCFEFB), -152f, true),;
 
-    val accent: Color get() = if (this == SYSTEM) SystemColors.accent ?: fixedAccent else fixedAccent
-    val bright: Color get() = if (this == SYSTEM) SystemColors.bright ?: fixedBright else fixedBright
-    val darkBase: Color get() = if (this == SYSTEM) SystemColors.darkBase ?: fixedDarkBase else fixedDarkBase
-    val lightBase: Color get() = if (this == SYSTEM) SystemColors.lightBase ?: fixedLightBase else fixedLightBase
+    val accent: Color get() = when (this) {
+        SYSTEM -> SystemColors.accent ?: fixedAccent
+        WALLPAPER -> WallpaperTheme.accent
+        else -> fixedAccent
+    }
+    val bright: Color get() = when (this) {
+        SYSTEM -> SystemColors.bright ?: fixedBright
+        WALLPAPER -> WallpaperTheme.bright
+        else -> fixedBright
+    }
+    val darkBase: Color get() = when (this) {
+        SYSTEM -> SystemColors.darkBase ?: fixedDarkBase
+        WALLPAPER -> WallpaperTheme.darkBase
+        else -> fixedDarkBase
+    }
+    val lightBase: Color get() = when (this) {
+        SYSTEM -> SystemColors.lightBase ?: fixedLightBase
+        WALLPAPER -> WallpaperTheme.lightBase
+        else -> fixedLightBase
+    }
     val wallpaperHue: Float get() = if (this == SYSTEM) SystemColors.hue else fixedHue
 }
 

@@ -66,6 +66,7 @@ fun GoatBrowserTheme(
     glassStyle: GlassStyle = GlassStyle.CLEAR,
     cornerStyle: CornerStyle = CornerStyle.ROUND,
     backgroundColor: Color? = null,
+    @Suppress("UNUSED_PARAMETER") wallpaperAccent: Color? = null,
     content: @Composable () -> Unit
 ) {
     com.example.ui.designsystem.SystemColors.load(androidx.compose.ui.platform.LocalContext.current)
