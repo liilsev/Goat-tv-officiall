@@ -77,6 +77,9 @@ data class DownloadEntity(
 @Dao
 interface BookmarkDao {
     @Query("SELECT * FROM bookmarks ORDER BY createdAt DESC")
+    suspend fun getAll(): List<BookmarkEntity>
+
+    @Query("SELECT * FROM bookmarks ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<BookmarkEntity>>
 
     @Query("SELECT * FROM bookmarks WHERE url = :url LIMIT 1")
@@ -97,6 +100,9 @@ interface BookmarkDao {
 
 @Dao
 interface HistoryDao {
+    @Query("SELECT * FROM history ORDER BY visitedAt DESC")
+    suspend fun getAll(): List<HistoryEntity>
+
     @Query("SELECT * FROM history ORDER BY visitedAt DESC LIMIT 300")
     fun observeRecent(): Flow<List<HistoryEntity>>
 
@@ -112,6 +118,9 @@ interface HistoryDao {
 
 @Dao
 interface ShortcutDao {
+    @Query("SELECT * FROM shortcuts ORDER BY sortOrder ASC")
+    suspend fun getAll(): List<ShortcutEntity>
+
     @Query("SELECT * FROM shortcuts ORDER BY sortOrder ASC, id ASC")
     fun observeAll(): Flow<List<ShortcutEntity>>
 

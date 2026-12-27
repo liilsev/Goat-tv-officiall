@@ -23,6 +23,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.browser.SearchEngine
 import com.example.ui.designsystem.ThemeMode
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.goatPrefsStore: DataStore<Preferences> by preferencesDataStore(
@@ -152,6 +153,39 @@ class BrowserPreferences(private val context: Context) {
             backgroundPlay = prefs[Keys.BACKGROUND_PLAY] ?: false,
             fixedAddressBar = prefs[Keys.FIXED_ADDRESS_BAR] ?: true,
         )
+    }
+
+    /** Settings worth carrying to another install. Telegram links and tab ids stay here. */
+    private val backedUp: List<Preferences.Key<*>> = with(Keys) {
+        listOf(
+            THEME_MODE, COLOR_THEME, WALLPAPER, WALLPAPER_COLOR, FOLLOW_WALLPAPER, WALLPAPER_ON_SITES,
+            GLASS_STYLE, CORNER_STYLE, TRACKING_PROTECTION, JAVASCRIPT_ENABLED, BLOCK_3P_COOKIES,
+            SHOW_CLOCK, SHOW_RECENT, USE_WALLPAPER, SHOW_WEATHER, MEDIA_RADAR, MEDIA_AUTO_BADGE,
+            DEFAULT_VIDEO_QUALITY, DEFAULT_AUDIO_FORMAT, DEFAULT_SUB_FORMAT, MAX_CONCURRENT_DL,
+            PAGE_ZOOM, USE_APP_VIDEO_PLAYER, BAR_AT_TOP, PIP_ON_LEAVE, BACKGROUND_PLAY, FIXED_ADDRESS_BAR,
+        )
+    }
+
+    suspend fun exportSettings(): org.json.JSONObject {
+        val prefs = context.goatPrefsStore.data.first()
+        return org.json.JSONObject().also { json ->
+            backedUp.forEach { key -> prefs[key]?.let { json.put(key.name, it) } }
+        }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    suspend fun importSettings(json: org.json.JSONObject) = edit { prefs ->
+        backedUp.filter { json.has(it.name) }.forEach { key ->
+            // The key's declared type decides how the JSON value is read.
+            when (key.name) {
+                Keys.WALLPAPER_COLOR.name, Keys.MAX_CONCURRENT_DL.name, Keys.PAGE_ZOOM.name ->
+                    prefs[key as Preferences.Key<Int>] = json.getInt(key.name)
+                else -> when (val value = json.get(key.name)) {
+                    is Boolean -> prefs[key as Preferences.Key<Boolean>] = value
+                    is String -> prefs[key as Preferences.Key<String>] = value
+                }
+            }
+        }
     }
 
     suspend fun setColorTheme(theme: ColorTheme) = edit {

@@ -37,6 +37,10 @@ class GoatBrowserApp : Application() {
         BrowserPreferences(applicationContext)
     }
 
+    val accountSync: com.example.data.AccountSync by lazy {
+        com.example.data.AccountSync(applicationContext, database, preferences)
+    }
+
     val downloadEngine: DownloadManagerEngine by lazy {
         DownloadManagerEngine(applicationContext, repository)
     }

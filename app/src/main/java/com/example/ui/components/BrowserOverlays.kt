@@ -545,6 +545,8 @@ fun SettingsSheet(
         ) {
             item { SheetHeader(stringResource(R.string.action_settings), onDismiss) }
 
+            item { GoatAccountSection() }
+
             // GENERAL: Appearance
             item {
                 LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {

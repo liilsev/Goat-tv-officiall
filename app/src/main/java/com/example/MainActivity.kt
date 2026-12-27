@@ -156,6 +156,22 @@ class MainActivity : ComponentActivity() {
         BrowserViewModel.Factory(app.repository, app.preferences, app.downloadEngine)
     }
 
+    private val accountSync by lazy { (application as GoatBrowserApp).accountSync }
+
+    private val accountApproval = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
+    ) { accountSync.sync() }
+
+    override fun onStart() {
+        super.onStart()
+        // Connects by itself: asks once for permission, then keeps the backup current.
+        accountSync.sync {
+            if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) && accountSync.shouldAskForApproval()) {
+                runCatching { accountApproval.launch(accountSync.approvalIntent()) }
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // The splash theme is only for the start screen.
         setTheme(R.style.Theme_GoatBrowser)
@@ -264,6 +280,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        if (!isChangingConfigurations) accountSync.sync()
         // Background playback off: pause when the app is left (also when the PiP window is closed).
         if (!viewModel.backgroundPlay.value && !isChangingConfigurations) viewModel.setPlaying(false)
     }
