@@ -101,6 +101,8 @@ interface BrowserEngine {
     fun sendMediaCommand(tabId: String, command: MediaCommand, seekMs: Long = 0L) {}
     /** Renders the page as a PDF; [onResult] gets null when that fails. */
     fun pagePdf(tabId: String, onResult: (java.io.InputStream?) -> Unit) { onResult(null) }
+    fun toggleReader(tabId: String): Boolean = false
+    fun translatePage(tabId: String) {}
     fun clearBrowsingData()
     fun shutdown()
 }

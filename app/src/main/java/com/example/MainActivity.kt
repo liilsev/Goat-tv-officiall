@@ -930,6 +930,8 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         onOpenExtensions = { viewModel.setOverlay(BrowserOverlay.EXTENSIONS) },
                         onOpenSettings = { viewModel.setOverlay(BrowserOverlay.SETTINGS) },
                         onOpenAccount = { viewModel.setOverlay(BrowserOverlay.ACCOUNT) },
+                        onReaderMode = { viewModel.toggleReader(); viewModel.setOverlay(BrowserOverlay.NONE) },
+                        onTranslate = { viewModel.translatePage(); viewModel.setOverlay(BrowserOverlay.NONE) },
                         onSavePdf = { viewModel.exportPage(context, print = false); viewModel.setOverlay(BrowserOverlay.NONE) },
                         onPrint = { viewModel.exportPage(context, print = true); viewModel.setOverlay(BrowserOverlay.NONE) },
                         onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) },

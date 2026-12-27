@@ -95,8 +95,11 @@ class GoatBrowserApp : Application() {
             }
         }
         CoroutineScope(Dispatchers.Main).launch {
-            preferences.stateFlow.map { it.httpsOnly }.distinctUntilChanged()
-                .collect { com.example.browser.GoatRuntime.setHttpsOnly(it) }
+            preferences.stateFlow.map { it.httpsOnly to it.savePasswords }.distinctUntilChanged()
+                .collect { (httpsOnly, savePasswords) ->
+                    com.example.browser.GoatRuntime.setHttpsOnly(httpsOnly)
+                    com.example.browser.GoatRuntime.savePasswords = savePasswords
+                }
         }
     }
 

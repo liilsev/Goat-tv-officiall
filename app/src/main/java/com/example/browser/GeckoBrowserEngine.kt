@@ -19,6 +19,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import org.mozilla.geckoview.AllowOrDeny
+import org.mozilla.geckoview.Autocomplete
 import org.mozilla.geckoview.ContentBlocking
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
@@ -1044,9 +1045,26 @@ class GeckoBrowserEngine(
             }
         }
 
+        ReaderMode.attach(session)
+        PageTranslation.attach(session)
+
         // File upload prompt delegate powered by Android system document picker (zero storage permission needed)
         session.promptDelegate = object : GeckoSession.PromptDelegate {
             private val activity get() = hostActivity?.get()
+
+            override fun onLoginSave(
+                session: GeckoSession,
+                request: GeckoSession.PromptDelegate.AutocompleteRequest<Autocomplete.LoginSaveOption>,
+            ) = if (session.settings.usePrivateMode || !GoatRuntime.savePasswords) {
+                GeckoResult.fromValue(request.dismiss())
+            } else {
+                PagePrompts.saveLogin(activity, request)
+            }
+
+            override fun onLoginSelect(
+                session: GeckoSession,
+                request: GeckoSession.PromptDelegate.AutocompleteRequest<Autocomplete.LoginSelectOption>,
+            ) = PagePrompts.pickLogin(activity, request)
 
             override fun onAlertPrompt(session: GeckoSession, prompt: GeckoSession.PromptDelegate.AlertPrompt) =
                 PagePrompts.alert(activity, prompt)
@@ -1159,6 +1177,14 @@ class GeckoBrowserEngine(
         val target = SearchEngineBlocker.redirectIfBlocked(url) ?: url
         tabUrls[tabId] = target
         session.loadUri(target)
+    }
+
+    override fun toggleReader(tabId: String): Boolean = sessions[tabId]?.let { ReaderMode.toggle(it) } == true
+
+    override fun translatePage(tabId: String) {
+        val session = sessions[tabId] ?: return
+        val activity = hostActivity?.get()?.takeUnless { it.isFinishing } ?: return
+        PageTranslation.offer(activity, session)
     }
 
     override fun pagePdf(tabId: String, onResult: (java.io.InputStream?) -> Unit) {

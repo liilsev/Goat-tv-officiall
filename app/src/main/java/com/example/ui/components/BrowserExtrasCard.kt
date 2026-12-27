@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import android.app.AlertDialog
 import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.example.GoatBrowserApp
 import com.example.data.BookmarkFile
 import com.example.data.BrowserPreferencesState
+import com.example.data.PasswordStore
 import com.example.ui.designsystem.LiquidGlassCard
 import com.example.ui.designsystem.LiquidGlassToggleRow
 import com.example.ui.designsystem.LocalGlassPalette
@@ -42,6 +45,30 @@ import kotlinx.coroutines.withContext
 private fun isDefaultBrowser(context: Context): Boolean =
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
         context.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_BROWSER) == true
+
+/** Lists saved sign-ins; tapping one offers to delete it. Passwords are never shown. */
+private fun showSavedLogins(context: Context) {
+    val store = PasswordStore(context)
+    val logins = store.all().sortedBy { it.origin }
+    val theme = android.R.style.Theme_DeviceDefault_Dialog_Alert
+    if (logins.isEmpty()) {
+        Toast.makeText(context, "No saved passwords", Toast.LENGTH_SHORT).show()
+        return
+    }
+    val names = logins.map { "${it.origin.substringAfter("://")}\n${it.username}" }.toTypedArray()
+    AlertDialog.Builder(context, theme)
+        .setTitle("Saved passwords")
+        .setItems(names) { _, which ->
+            AlertDialog.Builder(context, theme)
+                .setTitle("Remove this password?")
+                .setMessage(names[which])
+                .setPositiveButton("Remove") { _, _ -> store.delete(logins[which].guid) }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+        .setNegativeButton("Close", null)
+        .show()
+}
 
 /** Default browser, privacy switches and bookmark files. */
 @Composable
@@ -125,6 +152,10 @@ fun BrowserExtrasCard() {
             LiquidGlassToggleRow(Icons.Rounded.Search, "Search suggestions", "What you type is sent to DuckDuckGo, never from private tabs", settings.searchSuggestions, {
                 scope.launch { app.preferences.setSearchSuggestions(it) }
             })
+            LiquidGlassToggleRow(Icons.Rounded.Key, "Save passwords", "Offer to remember sign-ins, stored encrypted on this phone", settings.savePasswords, {
+                scope.launch { app.preferences.setSavePasswords(it) }
+            })
+            action("Saved passwords", "See which sites are saved, and remove them") { showSavedLogins(context) }
             action("Export bookmarks", "Save them to a file other browsers can read") { runCatching { export.launch("bookmarks.html") } }
             action("Import bookmarks", "Load a bookmarks file from another browser") { runCatching { import.launch(arrayOf("text/html")) } }
         }

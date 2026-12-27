@@ -13,6 +13,7 @@ import android.widget.CheckedTextView
 import android.widget.EditText
 import android.widget.LinearLayout
 import org.mozilla.geckoview.AllowOrDeny
+import org.mozilla.geckoview.Autocomplete
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoSession.PromptDelegate
 import org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse
@@ -235,6 +236,27 @@ internal object PagePrompts {
             builder.setTitle("Send the form again?").setMessage("This may repeat an action such as a payment.")
                 .setPositiveButton("Send") { _, _ -> answer(prompt.confirm(AllowOrDeny.ALLOW)) }
                 .setNegativeButton(android.R.string.cancel) { _, _ -> answer(prompt.confirm(AllowOrDeny.DENY)) }
+        }
+
+    fun saveLogin(
+        activity: Activity?,
+        request: PromptDelegate.AutocompleteRequest<Autocomplete.LoginSaveOption>,
+    ): GeckoResult<PromptResponse> =
+        show(activity, request) { builder, answer ->
+            val option = request.options.first()
+            builder.setTitle("Save password?")
+                .setMessage("${option.value.username}\n${option.value.origin}")
+                .setPositiveButton("Save") { _, _ -> answer(request.confirm(option)) }
+                .setNegativeButton("Not now", null)
+        }
+
+    fun pickLogin(
+        activity: Activity?,
+        request: PromptDelegate.AutocompleteRequest<Autocomplete.LoginSelectOption>,
+    ): GeckoResult<PromptResponse> =
+        show(activity, request) { builder, answer ->
+            val names = request.options.map { it.value.username.ifBlank { "(no username)" } }.toTypedArray()
+            builder.setTitle("Sign in as").setItems(names) { _, which -> answer(request.confirm(request.options[which])) }
         }
 
     /**

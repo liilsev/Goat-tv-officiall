@@ -21,6 +21,8 @@ import com.example.ui.designsystem.GlassStyle
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import com.example.ui.designsystem.ColorTheme
+import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.ChromeReaderMode
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.AccountCircle
@@ -150,6 +152,8 @@ fun BrowserMenuSheet(
     onOpenAccount: () -> Unit = {},
     onSavePdf: () -> Unit = {},
     onPrint: () -> Unit = {},
+    onReaderMode: () -> Unit = {},
+    onTranslate: () -> Unit = {},
     onAddShortcut: () -> Unit = {},
     onInstallApp: () -> Unit = {},
     siteBlocking: Boolean? = null,
@@ -198,6 +202,8 @@ fun BrowserMenuSheet(
                     add(MenuEntry(Icons.Rounded.ContentCopy, stringResource(R.string.action_copy_url), onCopyUrl))
                     add(MenuEntry(Icons.Rounded.AddToHomeScreen, "Add to home screen", onAddShortcut))
                     add(MenuEntry(Icons.Rounded.InstallMobile, "Install app", onInstallApp))
+                    add(MenuEntry(Icons.Rounded.ChromeReaderMode, "Reader mode", onReaderMode))
+                    add(MenuEntry(Icons.Rounded.Translate, "Translate", onTranslate))
                     add(MenuEntry(Icons.Rounded.PictureAsPdf, "Save as PDF", onSavePdf))
                     add(MenuEntry(Icons.Rounded.Print, "Print", onPrint))
                 }

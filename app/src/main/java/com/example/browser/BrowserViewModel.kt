@@ -1183,6 +1183,12 @@ class BrowserViewModel(
         }
     }
 
+    fun toggleReader() {
+        if (!engine.toggleReader(_uiState.value.activeTabId)) showToast("Reader mode is not available here. Reload and try again.")
+    }
+
+    fun translatePage() = engine.translatePage(_uiState.value.activeTabId)
+
     /** Saves the current page as a PDF, or hands it to the print dialog. [activity] must be an activity. */
     fun exportPage(activity: Context, print: Boolean) {
         val tab = _uiState.value.tabs.firstOrNull { it.id == _uiState.value.activeTabId } ?: return

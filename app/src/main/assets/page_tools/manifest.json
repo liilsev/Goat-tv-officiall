@@ -1,0 +1,10 @@
+{
+  "manifest_version": 2,
+  "name": "Goat Page Tools",
+  "version": "1.0.0",
+  "browser_specific_settings": { "gecko": { "id": "page-tools@goatbrowser.app" } },
+  "content_scripts": [
+    { "matches": ["http://*/*", "https://*/*"], "js": ["reader.js"], "run_at": "document_idle" }
+  ],
+  "permissions": ["nativeMessaging", "nativeMessagingFromContent", "geckoViewAddons"]
+}

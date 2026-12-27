@@ -53,6 +53,8 @@ object GoatRuntime {
             )
     }
 
+    /** Whether to offer saving passwords typed into websites. */
+    var savePasswords = true
     private var httpsOnly = false
     private var clearPending = false
 
@@ -116,6 +118,7 @@ object GoatRuntime {
             .contentBlocking(contentBlocking)
             .preferredColorScheme(colorScheme)
             .allowInsecureConnections(insecureLevel())
+            .loginAutofillEnabled(true)
             .build()
         return GeckoRuntime.create(context.applicationContext, settings).also {
             runtime = it
@@ -123,6 +126,8 @@ object GoatRuntime {
                 clearPending = false
                 it.storageController.clearData(org.mozilla.geckoview.StorageController.ClearFlags.ALL)
             }
+            it.autocompleteStorageDelegate = LoginBridge(context.applicationContext)
+            ReaderMode.install(it)
             installSiteGlass(it)
         }
     }
