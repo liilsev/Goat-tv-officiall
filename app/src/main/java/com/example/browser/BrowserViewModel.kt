@@ -1183,6 +1183,30 @@ class BrowserViewModel(
         }
     }
 
+    /** Saves the current page as a PDF, or hands it to the print dialog. [activity] must be an activity. */
+    fun exportPage(activity: Context, print: Boolean) {
+        val tab = _uiState.value.tabs.firstOrNull { it.id == _uiState.value.activeTabId } ?: return
+        showToast("Preparing the page…")
+        engine.pagePdf(tab.id) { pdf ->
+            if (pdf == null) {
+                showToast("This page cannot be saved")
+                return@pagePdf
+            }
+            viewModelScope.launch {
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        if (print) PageExport.cacheForPrint(activity.applicationContext, pdf) to ""
+                        else null to PageExport.saveToDownloads(activity.applicationContext, tab.title, pdf)
+                    }
+                }.onSuccess { (file, message) ->
+                    if (file != null) runCatching { PageExport.print(activity, tab.title, file) }
+                        .onFailure { showToast("Printing is not available") }
+                    else showToast(message)
+                }.onFailure { showToast("Could not save the page") }
+            }
+        }
+    }
+
     fun showToast(message: String) { _uiState.update { it.copy(toastMessage = message) } }
 
     // ---- Bookmarks, History & Shortcuts ----

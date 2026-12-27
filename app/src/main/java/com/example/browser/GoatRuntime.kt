@@ -53,6 +53,22 @@ object GoatRuntime {
             )
     }
 
+    private var httpsOnly = false
+    private var clearPending = false
+
+    fun setHttpsOnly(enabled: Boolean) {
+        httpsOnly = enabled
+        runtime?.settings?.allowInsecureConnections = insecureLevel()
+    }
+
+    /** Cookies and site data are removed as soon as the engine exists. */
+    fun clearDataOnStart() {
+        clearPending = true
+    }
+
+    private fun insecureLevel() =
+        if (httpsOnly) GeckoRuntimeSettings.HTTPS_ONLY else GeckoRuntimeSettings.ALLOW_ALL
+
     /** Websites see the browser's light or dark choice as their preferred color scheme. */
     fun setTheme(themeMode: ThemeMode, glassStyle: GlassStyle, colorTheme: ColorTheme, wallpaper: String = "", picture: String = "") {
         colorScheme = when (if (colorTheme.whiteGlass) ThemeMode.LIGHT else themeMode) {
@@ -99,9 +115,14 @@ object GoatRuntime {
             .automaticFontSizeAdjustment(true)
             .contentBlocking(contentBlocking)
             .preferredColorScheme(colorScheme)
+            .allowInsecureConnections(insecureLevel())
             .build()
         return GeckoRuntime.create(context.applicationContext, settings).also {
             runtime = it
+            if (clearPending) {
+                clearPending = false
+                it.storageController.clearData(org.mozilla.geckoview.StorageController.ClearFlags.ALL)
+            }
             installSiteGlass(it)
         }
     }

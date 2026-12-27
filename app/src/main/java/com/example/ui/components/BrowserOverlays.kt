@@ -21,6 +21,8 @@ import com.example.ui.designsystem.GlassStyle
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import com.example.ui.designsystem.ColorTheme
+import androidx.compose.material.icons.rounded.Print
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Headphones
@@ -146,6 +148,8 @@ fun BrowserMenuSheet(
     onOpenSettings: () -> Unit,
     onDismiss: () -> Unit,
     onOpenAccount: () -> Unit = {},
+    onSavePdf: () -> Unit = {},
+    onPrint: () -> Unit = {},
     onAddShortcut: () -> Unit = {},
     onInstallApp: () -> Unit = {},
     siteBlocking: Boolean? = null,
@@ -194,6 +198,8 @@ fun BrowserMenuSheet(
                     add(MenuEntry(Icons.Rounded.ContentCopy, stringResource(R.string.action_copy_url), onCopyUrl))
                     add(MenuEntry(Icons.Rounded.AddToHomeScreen, "Add to home screen", onAddShortcut))
                     add(MenuEntry(Icons.Rounded.InstallMobile, "Install app", onInstallApp))
+                    add(MenuEntry(Icons.Rounded.PictureAsPdf, "Save as PDF", onSavePdf))
+                    add(MenuEntry(Icons.Rounded.Print, "Print", onPrint))
                 }
                 add(MenuEntry(Icons.Rounded.Settings, stringResource(R.string.action_settings), onOpenSettings, tag = "menu_settings_item"))
             }
@@ -610,6 +616,8 @@ fun SettingsSheet(
                     }
                 }
             }
+
+            item { BrowserExtrasCard() }
 
             // PLAYBACK
             item {

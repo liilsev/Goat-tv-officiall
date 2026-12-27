@@ -1161,6 +1161,14 @@ class GeckoBrowserEngine(
         session.loadUri(target)
     }
 
+    override fun pagePdf(tabId: String, onResult: (java.io.InputStream?) -> Unit) {
+        val session = sessions[tabId] ?: return onResult(null)
+        session.saveAsPdf().accept(
+            { stream -> postMain { onResult(stream) } },
+            { postMain { onResult(null) } },
+        )
+    }
+
     override fun goBack(tabId: String) { sessions[tabId]?.goBack() }
     override fun goForward(tabId: String) { sessions[tabId]?.goForward() }
     override fun reload(tabId: String) {

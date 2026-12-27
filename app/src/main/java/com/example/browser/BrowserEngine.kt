@@ -99,6 +99,8 @@ interface BrowserEngine {
     fun createRenderView(context: Context): View?
     fun attachTabToView(tabId: String, view: View?)
     fun sendMediaCommand(tabId: String, command: MediaCommand, seekMs: Long = 0L) {}
+    /** Renders the page as a PDF; [onResult] gets null when that fails. */
+    fun pagePdf(tabId: String, onResult: (java.io.InputStream?) -> Unit) { onResult(null) }
     fun clearBrowsingData()
     fun shutdown()
 }

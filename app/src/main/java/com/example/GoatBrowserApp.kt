@@ -15,6 +15,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.launch
 
 class GoatBrowserApp : Application() {
@@ -47,6 +51,8 @@ class GoatBrowserApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // The engine's helper processes start this class too.
+        if (isMainProcess()) applyStartupSettings()
         com.example.media.BrowserNotifications.ensureChannels(applicationContext)
         // Initialize Google Mobile Ads off the main thread AFTER the first UI frame draws
         // so WebView/GMS init cannot contend with launch splash rendering.
@@ -65,6 +71,32 @@ class GoatBrowserApp : Application() {
                 _adsInitFailed.value = true
                 Log.w("GoatBrowserApp", "AdMob init skipped: ${err.message}")
             }
+        }
+    }
+
+    private fun isMainProcess(): Boolean {
+        val process = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            getProcessName()
+        } else {
+            runCatching { java.io.File("/proc/self/cmdline").readText().trimEnd('\u0000') }.getOrNull()
+        }
+        return process == packageName
+    }
+
+    private fun applyStartupSettings() {
+        // Read before any page can load.
+        val settings = runBlocking { preferences.stateFlow.first() }
+        com.example.browser.GoatRuntime.setHttpsOnly(settings.httpsOnly)
+        if (settings.clearOnExit) {
+            com.example.browser.GoatRuntime.clearDataOnStart()
+            runBlocking(Dispatchers.IO) {
+                repository.clearHistory()
+                repository.clearClosedTabs()
+            }
+        }
+        CoroutineScope(Dispatchers.Main).launch {
+            preferences.stateFlow.map { it.httpsOnly }.distinctUntilChanged()
+                .collect { com.example.browser.GoatRuntime.setHttpsOnly(it) }
         }
     }
 
