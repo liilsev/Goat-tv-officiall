@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -147,6 +148,9 @@ fun BrowserExtrasCard() {
             })
             LiquidGlassToggleRow(Icons.Rounded.DeleteSweep, "Clear on restart", "Delete history and cookies each time the browser starts fresh", settings.clearOnExit, {
                 scope.launch { app.preferences.setClearOnExit(it) }
+            })
+            LiquidGlassToggleRow(Icons.Rounded.Search, "Search suggestions", "From Goat Search, never from private tabs", settings.searchSuggestions, {
+                scope.launch { app.preferences.setSearchSuggestions(it) }
             })
             LiquidGlassToggleRow(Icons.Rounded.Key, "Save passwords", "Offer to remember sign-ins, stored encrypted on this phone", settings.savePasswords, {
                 scope.launch { app.preferences.setSavePasswords(it) }

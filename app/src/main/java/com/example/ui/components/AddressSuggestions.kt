@@ -27,6 +27,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.GoatBrowserApp
+import java.net.URL
+import org.json.JSONObject
+import kotlinx.coroutines.flow.first
+import androidx.compose.material.icons.rounded.Search
+import android.net.Uri
 import com.example.ui.designsystem.LiquidGlassCard
 import com.example.ui.designsystem.LocalGlassPalette
 import kotlinx.coroutines.Dispatchers
@@ -35,7 +40,18 @@ import kotlinx.coroutines.withContext
 
 private data class Suggestion(val text: String, val url: String, val icon: ImageVector)
 
-/** Matches from bookmarks and history while typing. Nothing is sent anywhere. */
+/** Suggestions from Goat Search's own service. No other search engine is asked. */
+private fun goatSuggestions(query: String): List<String> = runCatching {
+    val address = "https://goat-search-engine.liilsev.workers.dev/api/suggest?q=${Uri.encode(query)}"
+    val connection = URL(address).openConnection().apply {
+        connectTimeout = 3_000
+        readTimeout = 3_000
+    }
+    val words = JSONObject(connection.getInputStream().use { it.readBytes().decodeToString() }).getJSONArray("suggestions")
+    (0 until words.length()).map { words.getString(it) }
+}.getOrDefault(emptyList())
+
+/** Matches from bookmarks, history and Goat Search while an address is typed. */
 @Composable
 fun AddressSuggestions(query: String, isPrivate: Boolean, onPick: (String) -> Unit, modifier: Modifier = Modifier) {
     val app = LocalContext.current.applicationContext as? GoatBrowserApp ?: return
@@ -57,6 +73,11 @@ fun AddressSuggestions(query: String, isPrivate: Boolean, onPick: (String) -> Un
             (saved + visited).distinctBy { it.url }
         }
         suggestions = local
+        // Never send typing from private tabs, or anything that looks like an address.
+        val looksLikeAddress = "://" in typed || (' ' !in typed && '.' in typed)
+        if (isPrivate || looksLikeAddress || !app.preferences.stateFlow.first().searchSuggestions) return@LaunchedEffect
+        val web = withContext(Dispatchers.IO) { goatSuggestions(typed) }
+        suggestions = local.take(3) + web.map { Suggestion(it, it, Icons.Rounded.Search) }
     }
 
     if (suggestions.isEmpty()) return
