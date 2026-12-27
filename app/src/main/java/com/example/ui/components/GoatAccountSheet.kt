@@ -43,6 +43,10 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Row
 import com.example.GoatBrowserApp
 import com.example.data.AccountProfile
 import com.example.data.AccountStatus
@@ -102,39 +106,16 @@ fun GoatAccountSheet(isPrivate: Boolean, onDismiss: () -> Unit) {
 
             profile?.let { person ->
                 Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    val picture = remember(person) {
-                        person.avatar?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
-                    }
-                    Box(
-                        modifier = Modifier.size(96.dp).clip(CircleShape).background(palette.accentContainer),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (picture != null) {
-                            Image(picture, "Profile picture", Modifier.size(96.dp), contentScale = ContentScale.Crop)
-                        } else {
-                            Icon(Icons.Rounded.Person, null, tint = palette.accentBright, modifier = Modifier.size(48.dp))
-                        }
-                    }
+                    AccountPicture(person, 96.dp)
                     Text(person.name, style = MaterialTheme.typography.headlineSmall, color = palette.textPrimary)
                     if (person.handle.isNotBlank()) {
                         Text(person.handle, style = MaterialTheme.typography.bodyMedium, color = palette.textSecondary)
                     }
                 }
 
-                val joined = if (person.createdAt > 0L) {
-                    DateFormat.getDateInstance(DateFormat.LONG).format(Date(person.createdAt))
-                } else {
-                    ""
-                }
                 LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        listOf(
-                            "Goat ID" to if (person.number > 0L) person.number.toString() else "",
-                            "Email" to state.email,
-                            "Phone" to person.phone,
-                            "Bio" to person.bio,
-                            "Member since" to joined,
-                        ).filter { it.second.isNotBlank() }.forEach { (label, value) ->
+                        accountDetails(person, state.email).forEach { (label, value) ->
                             Column(
                                 modifier = Modifier.fillMaxWidth().clickable { clipboard.setText(AnnotatedString(value)) },
                             ) {
@@ -178,6 +159,92 @@ fun GoatAccountSheet(isPrivate: Boolean, onDismiss: () -> Unit) {
                     }
                 }
             }
+        }
+    }
+}
+
+/** The account summary at the top of the browser menu. */
+@Composable
+fun GoatAccountCard(isPrivate: Boolean, onOpen: () -> Unit) {
+    val app = LocalContext.current.applicationContext as? GoatBrowserApp ?: return
+    val sync = app.accountSync
+    val state by sync.state.collectAsState()
+    var profile by remember { mutableStateOf(sync.cachedProfile) }
+    val approval = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { sync.sync() }
+    val palette = LocalGlassPalette.current
+    val connected = state.status == AccountStatus.CONNECTED || state.status == AccountStatus.OFF
+    LaunchedEffect(Unit) { sync.sync() }
+    LaunchedEffect(connected, state.email) {
+        if (connected) sync.loadProfile()?.let { profile = it }
+    }
+    val person = profile?.takeIf { connected }
+
+    LiquidGlassCard(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
+        isPrivate = isPrivate,
+        contentPadding = PaddingValues(14.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                AccountPicture(person, 64.dp)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(person?.name ?: "Goat Account", style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
+                    val line = person?.handle ?: when (state.status) {
+                        AccountStatus.NOT_INSTALLED -> "App not installed"
+                        AccountStatus.OUTDATED -> "Update the Goat Account app"
+                        AccountStatus.SIGNED_OUT -> "Not signed in"
+                        AccountStatus.NEEDS_APPROVAL -> "Tap to connect"
+                        AccountStatus.REVOKED -> "Access was removed"
+                        else -> state.email
+                    }
+                    if (line.isNotBlank()) Text(line, style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
+                }
+            }
+            person?.let { accountDetails(it, state.email) }?.forEach { (label, value) ->
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(label, style = MaterialTheme.typography.labelMedium, color = palette.accentBright)
+                    Text(value, style = MaterialTheme.typography.bodySmall, color = palette.textPrimary, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+                }
+            }
+            if (state.status != AccountStatus.NOT_INSTALLED) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(50))
+                        .background(palette.accentContainer)
+                        .clickable { runCatching { approval.launch(sync.manageIntent()) } }
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("Manage account", style = MaterialTheme.typography.labelLarge, color = palette.textPrimary)
+                }
+            }
+        }
+    }
+}
+
+private fun accountDetails(person: AccountProfile, email: String): List<Pair<String, String>> = listOf(
+    "Goat ID" to if (person.number > 0L) person.number.toString() else "",
+    "Email" to email,
+    "Phone" to person.phone,
+    "Bio" to person.bio,
+    "Member since" to if (person.createdAt > 0L) DateFormat.getDateInstance(DateFormat.LONG).format(Date(person.createdAt)) else "",
+).filter { it.second.isNotBlank() }
+
+@Composable
+private fun AccountPicture(person: AccountProfile?, size: Dp) {
+    val palette = LocalGlassPalette.current
+    val picture = remember(person) {
+        person?.avatar?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
+    }
+    Box(
+        modifier = Modifier.size(size).clip(CircleShape).background(palette.accentContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (picture != null) {
+            Image(picture, "Profile picture", Modifier.size(size), contentScale = ContentScale.Crop)
+        } else {
+            Icon(Icons.Rounded.Person, null, tint = palette.accentBright, modifier = Modifier.size(size / 2))
         }
     }
 }

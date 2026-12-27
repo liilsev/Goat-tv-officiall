@@ -76,6 +76,9 @@ class AccountSync(
     /** The account app has no launcher icon, so this is how it is opened. */
     fun manageIntent(): Intent = Intent(ACTION_MANAGE).setPackage(ACCOUNT_PACKAGE)
 
+    /** Last profile seen, so the menu can draw it at once. */
+    var cachedProfile: AccountProfile? = null
+
     /** Null when not connected, offline, or the account app is too old. */
     suspend fun loadProfile(): AccountProfile? = kotlinx.coroutines.withContext(Dispatchers.IO) {
         val reply = runCatching { call(METHOD_PROFILE) }.getOrNull()
@@ -88,7 +91,7 @@ class AccountSync(
             bio = reply.getString("bio").orEmpty(),
             createdAt = reply.getLong("created_at"),
             avatar = reply.getByteArray("avatar"),
-        )
+        ).also { cachedProfile = it }
     }
 
     fun sync(onDone: () -> Unit = {}) {
@@ -117,6 +120,7 @@ class AccountSync(
             else -> if (enabled) AccountStatus.CONNECTED else AccountStatus.OFF
         }
         val email = reply?.getString("email").orEmpty()
+        if (status != AccountStatus.CONNECTED && status != AccountStatus.OFF) cachedProfile = null
         _state.value = AccountState(status, email, last)
         if (status != AccountStatus.CONNECTED) return
 

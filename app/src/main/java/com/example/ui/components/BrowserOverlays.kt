@@ -7,6 +7,7 @@ import com.example.ui.designsystem.LocalWallpaperColor
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.material3.Slider
 import androidx.compose.foundation.layout.fillMaxSize
@@ -154,12 +155,14 @@ fun BrowserMenuSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 620.dp)
+                .heightIn(max = 700.dp)
                 .verticalScroll(rememberScrollState())
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            GoatAccountCard(isPrivate = activeTab.isPrivate, onOpen = onOpenAccount)
+
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MenuActionTile(Icons.Rounded.Add, "New Tab", onNewTab, false, modifier = Modifier.weight(1f))
                 MenuActionTile(Icons.Rounded.VisibilityOff, "Private", onNewPrivateTab, true, modifier = Modifier.weight(1f))
@@ -176,59 +179,62 @@ fun BrowserMenuSheet(
                 }
             }
 
-            LiquidGlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                cornerRadius = GlassShapes.CardMedium,
-                isPrivate = activeTab.isPrivate,
-                contentPadding = PaddingValues(6.dp)
-            ) {
-                Column {
-                    MenuRowItem(
-                        icon = Icons.Rounded.Radar,
-                        label = "Media Radar",
-                        trailingBadge = if (mediaCount > 0) "$mediaCount FOUND" else null,
-                        onClick = onOpenMediaRadar,
-                        isPrivate = activeTab.isPrivate,
-                        modifier = Modifier.testTag("menu_media_item")
-                    )
-                    MenuRowItem(
-                        icon = Icons.Rounded.Download,
-                        label = stringResource(R.string.action_downloads),
-                        trailingBadge = if (downloadsCount > 0) "$downloadsCount" else null,
-                        onClick = onOpenDownloads,
-                        isPrivate = activeTab.isPrivate,
-                        modifier = Modifier.testTag("menu_downloads_item")
-                    )
-                    MenuRowItem(Icons.Rounded.Bookmarks, stringResource(R.string.action_bookmarks), onOpenBookmarks, activeTab.isPrivate)
-                    MenuRowItem(Icons.Rounded.History, stringResource(R.string.action_history), onOpenHistory, activeTab.isPrivate)
-                    MenuRowItem(Icons.Rounded.Extension, "Extensions", onOpenExtensions, activeTab.isPrivate)
-                    if (activeTab.isWebUrl) {
-                        MenuRowItem(
-                            Icons.Rounded.DesktopWindows,
-                            stringResource(R.string.action_desktop_mode),
-                            onToggleDesktopMode,
-                            activeTab.isPrivate,
-                            trailingBadge = if (activeTab.desktopMode) "ON" else "OFF"
-                        )
-                        if (siteBlocking != null) {
-                            MenuRowItem(
-                                Icons.Rounded.Shield,
-                                "Block ads on this site",
-                                onToggleSiteBlocking,
-                                activeTab.isPrivate,
-                                trailingBadge = if (siteBlocking) "ON" else "OFF"
-                            )
-                        }
-                        MenuRowItem(Icons.Rounded.FindInPage, stringResource(R.string.action_find_in_page), onFindInPage, activeTab.isPrivate)
-                        MenuRowItem(Icons.Rounded.ContentCopy, stringResource(R.string.action_copy_url), onCopyUrl, activeTab.isPrivate)
-                        MenuRowItem(Icons.Rounded.AddToHomeScreen, "Add shortcut to home screen", onAddShortcut, activeTab.isPrivate)
-                        MenuRowItem(Icons.Rounded.InstallMobile, "Install app", onInstallApp, activeTab.isPrivate)
+            val entries = buildList {
+                add(MenuEntry(Icons.Rounded.Radar, "Media Radar", onOpenMediaRadar, if (mediaCount > 0) "$mediaCount" else null, "menu_media_item"))
+                add(MenuEntry(Icons.Rounded.Download, stringResource(R.string.action_downloads), onOpenDownloads, if (downloadsCount > 0) "$downloadsCount" else null, "menu_downloads_item"))
+                add(MenuEntry(Icons.Rounded.Bookmarks, stringResource(R.string.action_bookmarks), onOpenBookmarks))
+                add(MenuEntry(Icons.Rounded.History, stringResource(R.string.action_history), onOpenHistory))
+                add(MenuEntry(Icons.Rounded.Extension, "Extensions", onOpenExtensions))
+                if (activeTab.isWebUrl) {
+                    add(MenuEntry(Icons.Rounded.DesktopWindows, stringResource(R.string.action_desktop_mode), onToggleDesktopMode, if (activeTab.desktopMode) "ON" else "OFF"))
+                    if (siteBlocking != null) {
+                        add(MenuEntry(Icons.Rounded.Shield, "Block ads here", onToggleSiteBlocking, if (siteBlocking) "ON" else "OFF"))
                     }
-                    MenuRowItem(Icons.Rounded.AccountCircle, "Goat Account", onOpenAccount, activeTab.isPrivate)
-                    MenuRowItem(Icons.Rounded.Settings, stringResource(R.string.action_settings), onOpenSettings, activeTab.isPrivate, modifier = Modifier.testTag("menu_settings_item"))
+                    add(MenuEntry(Icons.Rounded.FindInPage, stringResource(R.string.action_find_in_page), onFindInPage))
+                    add(MenuEntry(Icons.Rounded.ContentCopy, stringResource(R.string.action_copy_url), onCopyUrl))
+                    add(MenuEntry(Icons.Rounded.AddToHomeScreen, "Add to home screen", onAddShortcut))
+                    add(MenuEntry(Icons.Rounded.InstallMobile, "Install app", onInstallApp))
+                }
+                add(MenuEntry(Icons.Rounded.Settings, stringResource(R.string.action_settings), onOpenSettings, tag = "menu_settings_item"))
+            }
+            entries.chunked(3).forEach { row ->
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { MenuGridCard(it, activeTab.isPrivate, Modifier.weight(1f)) }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
             Spacer(modifier = Modifier.height(6.dp))
+        }
+    }
+}
+
+private class MenuEntry(
+    val icon: ImageVector,
+    val label: String,
+    val onClick: () -> Unit,
+    val badge: String? = null,
+    val tag: String = "",
+)
+
+@Composable
+private fun MenuGridCard(entry: MenuEntry, isPrivate: Boolean, modifier: Modifier = Modifier) {
+    val palette = LocalGlassPalette.current
+    val accent = if (isPrivate) palette.privateAccent else palette.accentBright
+    LiquidGlassCard(
+        modifier = modifier.height(104.dp).clickable(onClick = entry.onClick).testTag(entry.tag),
+        cornerRadius = GlassShapes.CardSmall,
+        isPrivate = isPrivate,
+        contentPadding = PaddingValues(6.dp),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(entry.icon, null, tint = accent, modifier = Modifier.size(36.dp))
+            Spacer(Modifier.height(6.dp))
+            Text(entry.label, style = MaterialTheme.typography.labelMedium, color = palette.textPrimary, textAlign = TextAlign.Center, maxLines = 2)
+            entry.badge?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = accent) }
         }
     }
 }
