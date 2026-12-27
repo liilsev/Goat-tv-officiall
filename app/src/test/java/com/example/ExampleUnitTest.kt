@@ -27,7 +27,7 @@ class ExampleUnitTest {
     @Test
     fun `url normalizer always uses Goat Search for queries`() {
         val url = UrlNormalizer.resolveInput("liquid glass android", SearchEngine.GOAT_SEARCH)
-        assertTrue(url.startsWith("https://goat-search.ai.studio/search?q="))
+        assertTrue(url.startsWith("https://goat-search-engine.liilsev.workers.dev/search?q="))
         assertTrue(url.contains("liquid+glass+android"))
     }
 
@@ -41,19 +41,19 @@ class ExampleUnitTest {
     @Test
     fun `search engine blocker redirects external engines and preserves queries`() {
         assertEquals(
-            "https://goat-search.ai.studio/search?q=android+geckoview",
+            "https://goat-search-engine.liilsev.workers.dev/search?q=android+geckoview",
             SearchEngineBlocker.redirectIfBlocked("https://www.google.com/search?q=android+geckoview")
         )
         assertEquals(
-            "https://goat-search.ai.studio/search?q=kotlin",
+            "https://goat-search-engine.liilsev.workers.dev/search?q=kotlin",
             SearchEngineBlocker.redirectIfBlocked("https://www.bing.com/search?q=kotlin")
         )
         assertEquals(
-            "https://goat-search.ai.studio/search?q=compose",
+            "https://goat-search-engine.liilsev.workers.dev/search?q=compose",
             SearchEngineBlocker.redirectIfBlocked("https://duckduckgo.com/?q=compose")
         )
         assertEquals(
-            "https://goat-search.ai.studio/search?q=music",
+            "https://goat-search-engine.liilsev.workers.dev/search?q=music",
             SearchEngineBlocker.redirectIfBlocked("https://search.yahoo.com/search?p=music")
         )
         assertEquals(
@@ -64,7 +64,7 @@ class ExampleUnitTest {
             SearchEngine.GOAT_SEARCH.homeUrl,
             SearchEngineBlocker.redirectIfBlocked("https://search.brave.com/")
         )
-        assertNull(SearchEngineBlocker.redirectIfBlocked("https://goat-search.ai.studio/search?q=test"))
+        assertNull(SearchEngineBlocker.redirectIfBlocked("https://goat-search-engine.liilsev.workers.dev/search?q=test"))
         assertNull(SearchEngineBlocker.redirectIfBlocked("https://news.google.com/rss/articles/CBMi123"))
         assertNull(SearchEngineBlocker.redirectIfBlocked("https://developer.mozilla.org/en-US/"))
         assertNull(SearchEngineBlocker.redirectIfBlocked("https://github.com/mozilla"))
@@ -79,13 +79,13 @@ class ExampleUnitTest {
 
     @Test
     fun `search bar display never exposes Goat Search link`() {
-        val searchTab = BrowserTab(url = "https://goat-search.ai.studio/search?q=liquid+glass")
+        val searchTab = BrowserTab(url = "https://goat-search-engine.liilsev.workers.dev/search?q=liquid+glass")
         assertTrue(searchTab.isGoatSearchUrl)
         assertEquals("liquid glass", searchTab.searchQueryFromUrl)
         assertEquals("liquid glass", searchTab.displayAddress)
         assertEquals("", searchTab.displayHost)
 
-        val bareSearchTab = BrowserTab(url = "https://goat-search.ai.studio/search")
+        val bareSearchTab = BrowserTab(url = "https://goat-search-engine.liilsev.workers.dev/search")
         assertTrue(bareSearchTab.isGoatSearchUrl)
         assertEquals("", bareSearchTab.displayAddress)
         assertEquals("", bareSearchTab.displayHost)
