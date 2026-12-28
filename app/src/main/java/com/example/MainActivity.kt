@@ -935,6 +935,8 @@ fun GoatBrowserRoot(viewModel: BrowserViewModel) {
                         onSavePdf = { viewModel.exportPage(context, print = false); viewModel.setOverlay(BrowserOverlay.NONE) },
                         onPrint = { viewModel.exportPage(context, print = true); viewModel.setOverlay(BrowserOverlay.NONE) },
                         onDismiss = { viewModel.setOverlay(BrowserOverlay.NONE) },
+                        adBlockerOn = state.extensions.any { it.id == "uBlock0@raymondhill.net" && it.enabled },
+                        onToggleAdBlocker = { viewModel.toggleAdBlocker(); viewModel.setOverlay(BrowserOverlay.NONE) },
                         onAddShortcut = { viewModel.addToHomeScreen(context, asApp = false); viewModel.setOverlay(BrowserOverlay.NONE) },
                         onInstallApp = { viewModel.addToHomeScreen(context, asApp = true); viewModel.setOverlay(BrowserOverlay.NONE) }
                     )

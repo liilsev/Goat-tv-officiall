@@ -37,9 +37,21 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
-      - name: Create CI release signing key
+      # With the Goat Account key in the repository secrets, both apps share one
+      # signature: they link without asking, and updates install over old builds.
+      - name: Set up the signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.GOAT_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.GOAT_KEYSTORE_PASSWORD }}
         run: |
-          keytool -genkeypair -v -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" -alias upload -keypass "$KEY_PASSWORD" -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Goat Browser,O=Goat Browser,C=TN"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
+            echo "STORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No signing key secret; using a throwaway key"
+            keytool -genkeypair -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" -alias upload -keypass "$KEY_PASSWORD" -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Goat Browser,O=Goat Browser,C=TN"
+          fi
 
       - name: Build release APK
         run: |

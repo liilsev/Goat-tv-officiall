@@ -1184,7 +1184,8 @@ class GeckoBrowserEngine(
     override fun translatePage(tabId: String) {
         val session = sessions[tabId] ?: return
         val activity = hostActivity?.get()?.takeUnless { it.isFinishing } ?: return
-        PageTranslation.offer(activity, session)
+        val url = tabUrls[tabId]?.takeIf { it.startsWith("http") } ?: return
+        PageTranslation.offer(activity, session, url)
     }
 
     override fun pagePdf(tabId: String, onResult: (java.io.InputStream?) -> Unit) {

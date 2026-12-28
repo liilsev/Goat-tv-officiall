@@ -50,6 +50,15 @@ import androidx.compose.foundation.layout.Row
 import com.example.GoatBrowserApp
 import com.example.data.AccountProfile
 import com.example.data.AccountStatus
+import com.example.data.AccountSync
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import kotlinx.coroutines.launch
 import com.example.ui.designsystem.LiquidGlassCard
 import com.example.ui.designsystem.LiquidGlassSheetContainer
 import com.example.ui.designsystem.LiquidGlassToggleRow
@@ -104,6 +113,10 @@ fun GoatAccountSheet(isPrivate: Boolean, onDismiss: () -> Unit) {
         ) {
             SheetHeader("Goat Account", onDismiss)
 
+            if (state.status == AccountStatus.CONNECTED) {
+                PasswordBackupCard(sync, state.passwordsOn, state.passwordsLocked)
+            }
+
             profile?.let { person ->
                 Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     AccountPicture(person, 96.dp)
@@ -142,7 +155,7 @@ fun GoatAccountSheet(isPrivate: Boolean, onDismiss: () -> Unit) {
                         Text(detail, style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
                     }
                     if (connected) {
-                        LiquidGlassToggleRow(Icons.Rounded.CloudUpload, "Back up automatically", "History, bookmarks, shortcuts and settings", enabled, {
+                        LiquidGlassToggleRow(Icons.Rounded.CloudUpload, "Back up automatically", "History, bookmarks, tabs, shortcuts and settings", enabled, {
                             enabled = it
                             sync.enabled = it
                         })
@@ -160,6 +173,79 @@ fun GoatAccountSheet(isPrivate: Boolean, onDismiss: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** Asks once for the backup password that protects saved passwords in the account. */
+@Composable
+private fun PasswordBackupCard(sync: AccountSync, on: Boolean, locked: Boolean) {
+    val palette = LocalGlassPalette.current
+    val scope = rememberCoroutineScope()
+    var asking by remember { mutableStateOf(false) }
+    var password by remember { mutableStateOf("") }
+    var problem by remember { mutableStateOf("") }
+    var working by remember { mutableStateOf(false) }
+
+    LiquidGlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().clickable(enabled = !on) { asking = true }) {
+            Text(
+                if (locked) "Restore your saved passwords" else "Back up saved passwords",
+                style = MaterialTheme.typography.bodyLarge,
+                color = palette.textPrimary,
+            )
+            Text(
+                when {
+                    on -> "On • encrypted with your backup password"
+                    locked -> "Tap and enter your backup password"
+                    else -> "Tap to choose a backup password"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.textSecondary,
+            )
+        }
+    }
+
+    if (asking && !on) {
+        AlertDialog(
+            onDismissRequest = { asking = false },
+            title = { Text(if (locked) "Enter backup password" else "Choose a backup password") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Only you know it. If you forget it, the passwords in your account cannot be opened.")
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it; problem = "" },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    )
+                    if (problem.isNotBlank()) Text(problem, color = MaterialTheme.colorScheme.error)
+                    if (locked) {
+                        TextButton(onClick = { sync.replaceCloudPasswords(); asking = false }) {
+                            Text("Forgot it? Delete the old backup")
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !working && password.length >= 8,
+                    onClick = {
+                        working = true
+                        scope.launch {
+                            if (sync.unlockPasswords(password)) {
+                                password = ""
+                                asking = false
+                            } else {
+                                problem = "Wrong backup password"
+                            }
+                            working = false
+                        }
+                    },
+                ) { Text(if (working) "Please wait…" else "OK (8+ characters)") }
+            },
+            dismissButton = { TextButton(onClick = { asking = false }) { Text("Cancel") } },
+        )
     }
 }
 

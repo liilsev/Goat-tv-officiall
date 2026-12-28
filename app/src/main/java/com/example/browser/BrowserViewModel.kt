@@ -1031,6 +1031,18 @@ class BrowserViewModel(
         engine.updateExtensionPermissions(id, permissions, origins, grant) { showToast(it) }
     }
 
+    /** uBlock Origin from Mozilla's store: installed on first use, then switched on and off. */
+    fun toggleAdBlocker() {
+        val blocker = _uiState.value.extensions.firstOrNull { it.id == AD_BLOCKER_ID }
+        if (blocker == null) {
+            showToast("Downloading uBlock Origin…")
+            engine.installExtensionFromUrl(AD_BLOCKER_URL) { msg -> showToast(msg) }
+        } else {
+            toggleExtension(AD_BLOCKER_ID, !blocker.enabled)
+            showToast(if (blocker.enabled) "Ad blocker off" else "Ad blocker on. Reload the page")
+        }
+    }
+
     fun installExtensionFromUrl(url: String) {
         val clean = url.trim()
         if (!clean.startsWith("https://")) {
@@ -1586,3 +1598,6 @@ class BrowserViewModel(
         }
     }
 }
+
+private const val AD_BLOCKER_ID = "uBlock0@raymondhill.net"
+private const val AD_BLOCKER_URL = "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi"

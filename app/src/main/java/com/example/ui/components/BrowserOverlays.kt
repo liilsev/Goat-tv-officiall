@@ -21,6 +21,7 @@ import com.example.ui.designsystem.GlassStyle
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import com.example.ui.designsystem.ColorTheme
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.ChromeReaderMode
 import androidx.compose.material.icons.rounded.Print
@@ -158,6 +159,8 @@ fun BrowserMenuSheet(
     onInstallApp: () -> Unit = {},
     siteBlocking: Boolean? = null,
     onToggleSiteBlocking: () -> Unit = {},
+    adBlockerOn: Boolean = false,
+    onToggleAdBlocker: () -> Unit = {},
 ) {
     LiquidGlassSheetContainer(isPrivate = activeTab.isPrivate) {
         Column(
@@ -193,6 +196,7 @@ fun BrowserMenuSheet(
                 add(MenuEntry(Icons.Rounded.Bookmarks, stringResource(R.string.action_bookmarks), onOpenBookmarks))
                 add(MenuEntry(Icons.Rounded.History, stringResource(R.string.action_history), onOpenHistory))
                 add(MenuEntry(Icons.Rounded.Extension, "Extensions", onOpenExtensions))
+                add(MenuEntry(Icons.Rounded.Block, "Ad blocker", onToggleAdBlocker, if (adBlockerOn) "ON" else "OFF"))
                 if (activeTab.isWebUrl) {
                     add(MenuEntry(Icons.Rounded.DesktopWindows, stringResource(R.string.action_desktop_mode), onToggleDesktopMode, if (activeTab.desktopMode) "ON" else "OFF"))
                     if (siteBlocking != null) {

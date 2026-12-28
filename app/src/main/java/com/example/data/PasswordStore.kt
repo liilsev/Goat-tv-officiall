@@ -29,10 +29,7 @@ class PasswordStore(context: Context) {
     @Synchronized
     fun all(): List<SavedLogin> = runCatching {
         val stored = preferences.getString(KEY, null) ?: return emptyList()
-        val bytes = Base64.decode(stored, Base64.NO_WRAP)
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 0, IV_SIZE))
-        val array = JSONArray(cipher.doFinal(bytes, IV_SIZE, bytes.size - IV_SIZE).decodeToString())
+        val array = JSONArray(open(Base64.decode(stored, Base64.NO_WRAP)).decodeToString())
         (0 until array.length()).map { index ->
             val item = array.getJSONObject(index)
             SavedLogin(
@@ -65,10 +62,21 @@ class PasswordStore(context: Context) {
                     .put("httpRealm", it.httpRealm.orEmpty()).put("username", it.username).put("password", it.password),
             )
         }
+        val bytes = seal(array.toString().toByteArray())
+        preferences.edit().putString(KEY, Base64.encodeToString(bytes, Base64.NO_WRAP)).apply()
+    }
+
+    /** Encrypts with the phone-only key. */
+    fun seal(plain: ByteArray): ByteArray {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key())
-        val bytes = cipher.iv + cipher.doFinal(array.toString().toByteArray())
-        preferences.edit().putString(KEY, Base64.encodeToString(bytes, Base64.NO_WRAP)).apply()
+        return cipher.iv + cipher.doFinal(plain)
+    }
+
+    fun open(sealed: ByteArray): ByteArray {
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, sealed, 0, IV_SIZE))
+        return cipher.doFinal(sealed, IV_SIZE, sealed.size - IV_SIZE)
     }
 
     private fun key(): SecretKey {

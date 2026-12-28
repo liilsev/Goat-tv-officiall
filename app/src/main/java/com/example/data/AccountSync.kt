@@ -38,6 +38,8 @@ data class AccountState(
     val lastBackupAt: Long = 0L,
     val busy: Boolean = false,
     val error: String = "",
+    val passwordsOn: Boolean = false,
+    val passwordsLocked: Boolean = false,
 )
 
 /**
@@ -54,6 +56,7 @@ class AccountSync(
     private val store = context.getSharedPreferences("goat_account_sync", Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutex = Mutex()
+    private val vault = PasswordVault(context)
     private val _state = MutableStateFlow(AccountState(lastBackupAt = store.getLong(LAST_AT, 0L)))
     val state: StateFlow<AccountState> = _state.asStateFlow()
 
@@ -94,6 +97,18 @@ class AccountSync(
         ).also { cachedProfile = it }
     }
 
+    /** Turns password backup on. False when the backup password is wrong. */
+    suspend fun unlockPasswords(password: String): Boolean = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        val opened = mutex.withLock { vault.unlock(password) }
+        if (opened) sync()
+        opened
+    }
+
+    fun replaceCloudPasswords() {
+        vault.forgetCloud()
+        sync()
+    }
+
     fun sync(onDone: () -> Unit = {}) {
         scope.launch {
             mutex.withLock {
@@ -125,16 +140,24 @@ class AccountSync(
         if (status != AccountStatus.CONNECTED) return
 
         val account = reply?.getString("account").orEmpty()
+        vault.use(account)
         _state.value = _state.value.copy(busy = true)
         if (store.getString(MERGED_ACCOUNT, null) != account) {
             val loaded = checked(call(METHOD_LOAD))
-            loaded.getByteArray("data")?.let { merge(JSONObject(unzip(it))) }
+            loaded.getByteArray("data")?.let {
+                val backup = JSONObject(unzip(it))
+                vault.remember(backup.optJSONObject("vault"))
+                merge(backup)
+            }
             store.edit().putString(MERGED_ACCOUNT, account).remove(LAST_HASH).apply()
         }
 
         val payload = export()
-        val hash = account + sha256(payload.toString())
+        val hash = account + sha256(payload.toString() + vault.fingerprint())
+        _state.value = _state.value.copy(passwordsOn = vault.isOn, passwordsLocked = vault.isLocked)
         if (hash != store.getString(LAST_HASH, null)) {
+            val sealed = vault.export()
+            sealed?.let { payload.put("vault", it) }
             var data = zip(payload.toString())
             // Oldest history goes first when the backup would not fit.
             while (data.size > MAX_BYTES) {
@@ -144,6 +167,7 @@ class AccountSync(
                 data = zip(payload.toString())
             }
             checked(call(METHOD_SAVE, Bundle().apply { putByteArray("data", data) }))
+            vault.remember(sealed)
             val now = System.currentTimeMillis()
             store.edit().putString(LAST_HASH, hash).putLong(LAST_AT, now).apply()
             _state.value = _state.value.copy(lastBackupAt = now)
@@ -182,6 +206,11 @@ class AccountSync(
                 )
             }
         })
+        .put("tabs", JSONArray().apply {
+            database.savedTabDao().getAll().filter { it.url.startsWith("http") }.forEach {
+                put(JSONObject().put("title", it.title).put("url", it.url))
+            }
+        })
         .put("settings", preferences.exportSettings())
 
     private suspend fun merge(backup: JSONObject) {
@@ -213,6 +242,10 @@ class AccountSync(
                     sortOrder = it.optInt("sortOrder"),
                 ),
             )
+        }
+        // Tabs from the other phone wait under recently closed instead of all loading at once.
+        backup.objects("tabs").takeLast(20).forEach {
+            database.closedTabDao().insert(ClosedTabEntity(title = it.optString("title"), url = it.getString("url")))
         }
         backup.optJSONObject("settings")?.let { preferences.importSettings(it) }
     }
