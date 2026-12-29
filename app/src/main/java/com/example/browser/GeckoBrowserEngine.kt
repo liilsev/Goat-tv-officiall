@@ -1419,10 +1419,9 @@ class GeckoBrowserEngine(
 
     override fun createRenderView(context: Context): View {
         return GeckoView(context).apply {
-            // A SurfaceView cannot be blurred; a TextureView lets the glass UI blur web pages.
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                setViewBackend(GeckoView.BACKEND_TEXTURE_VIEW)
-            }
+            // Keep GeckoView's default SurfaceView backend. Mozilla documents it as the
+            // best-performance backend; TextureView is slower and uses more memory.
+            // Prioritize smooth video playback over blurring the webpage surface itself.
             coverUntilFirstPaint(android.graphics.Color.TRANSPARENT)
         }
     }
